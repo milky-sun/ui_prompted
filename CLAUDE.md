@@ -21,6 +21,8 @@
 - **不要自动用浏览器打开 `index.html`**，用户会自己打开/刷新。Do NOT auto-run `open index.html`; the user opens it themselves.
 - **UI 文案只用英文**。新增按钮/标签/toast/prompt 等界面文字一律英文，不要再写中文。
   All NEW user-facing UI text (buttons, labels, toasts, prompts) must be English only.
+- **可直接 push 到 main**（2026-12-22 起，目前只有用户一人使用；不需要 PR）。推送前先跑完测试。
+  Pushing straight to main is fine (single user for now; no PR needed). Run the tests first.
 - **commit message 不要写 `Co-Authored-By`**（也不要任何 AI 署名）。No `Co-Authored-By` / AI sign-off lines in commit messages.
 - **记录（CLAUDE.md / commit）只写本项目，不提及任何其他项目/账号/路径。**
   Records (CLAUDE.md / commits) describe THIS project only — never reference other projects, accounts, or paths.
