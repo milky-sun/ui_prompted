@@ -1,6 +1,7 @@
 {
   "format": "ui_prompted-agent",
   "version": 1,
+  "revision": "1433625a73424e0a",
   "guide": {
     "source": "This tree is the source of truth. Screenshots only show the intended look.",
     "box": "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
@@ -12,6 +13,7 @@
     "states": "UI states to implement in addition to the default look.",
     "intent": "Why the element is there or how it should behave.",
     "ids": "id is shared with the labeled screenshots. name is unique within a page.",
+    "revision": "Fingerprint of this design. Ask for the changes since a revision instead of reading everything again.",
     "children": "Nesting comes from groups and from which element visually contains which."
   },
   "target": "Web",

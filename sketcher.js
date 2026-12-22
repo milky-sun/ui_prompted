@@ -1470,6 +1470,7 @@ $("#fileInput").addEventListener("change", (e) => {
     try {
       const data = JSON.parse(reader.result);
       if (data.format === "ui_prompted-agent") { toast("This is an AI export, not a project file"); return; }
+      if (data.format === "ui_prompted-edits") { toast("Use 🤖 For AI → Apply agent edits"); return; }
       if (!data.pages || !Array.isArray(data.pages)) throw new Error("invalid");
       project = data; migrate();
       if (!project.activePageId) project.activePageId = project.pages[0].id;

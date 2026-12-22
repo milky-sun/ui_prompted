@@ -79,9 +79,10 @@ function screenFiles() {
 
 function buildAgentExport(files) {
   const home = project.pages.find(p => p.isHome);
-  return {
+  const ui = {
     format: AGENT_FORMAT,
     version: AGENT_VERSION,
+    revision: "",
     guide: {
       source: "This tree is the source of truth. Screenshots only show the intended look.",
       box: "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
@@ -90,6 +91,7 @@ function buildAgentExport(files) {
       states: "UI states to implement in addition to the default look.",
       intent: "Why the element is there or how it should behave.",
       ids: "id is shared with the labeled screenshots. name is unique within a page.",
+      revision: "Fingerprint of this design. Ask for the changes since a revision instead of reading everything again.",
       children: "Nesting comes from groups and from which element visually contains which.",
     },
     target: project.target || CFG.defaultTarget,
@@ -102,7 +104,73 @@ function buildAgentExport(files) {
       return pg;
     }),
   };
+  ui.revision = AgentDiff.revision(ui);
+  return ui;
 }
+
+// ---- changes since the last hand-over / 自上次交付以来的变更 ----
+// The baseline is whatever was last given to the agent from this browser. 基线 = 本浏览器最近一次交给 agent 的内容
+const AGENT_BASE_KEY = CFG.storeKey + "-agent-base";
+function agentBase() { try { return JSON.parse(localStorage.getItem(AGENT_BASE_KEY)); } catch (e) { return null; } }
+function setAgentBase(ui) {
+  try { localStorage.setItem(AGENT_BASE_KEY, JSON.stringify(ui)); }
+  catch (e) { console.warn("Could not remember this export", e); toast("Storage full — changes cannot be tracked"); }
+}
+function copyChanges() {
+  const now = buildAgentExport(), d = AgentDiff.diff(agentBase(), now);
+  if (d.unchanged) { toast("No changes since the last export"); return; }
+  copyText(JSON.stringify({ format: "ui_prompted-changes", version: 1, guide: "Only what changed since revision `from`. Everything else stays as it was.", ...d }, null, 2));
+  setAgentBase(now);
+}
+
+// ---- apply edits proposed by an agent (file written by mcp_server.mjs) / 应用 agent 的修改提案 ----
+// A field is changed only if it still has the value the agent saw. One undo reverts all.
+// 仅当字段仍是 agent 当时看到的值才修改；一次撤销可全部还原。
+function applyAgentEdits(data) {
+  if (!data || data.format !== AgentDiff.EDITS_FORMAT || !Array.isArray(data.edits)) throw new Error("Not an agent edits file");
+  if (data.version !== AgentDiff.EDITS_VERSION) throw new Error("Unsupported edits version");
+  const names = project.pages.map(p => p.name), todo = [], skipped = [];
+  data.edits.forEach(ed => {
+    const page = project.pages.find(p => p.name === ed.page), el = page && page.elements.find(e => e.name === ed.name);
+    const where = `${ed.page} / ${ed.name}`;
+    if (!el) { skipped.push(where + ": not found"); return; }
+    try { AgentDiff.checkSet(ed.set, names); } catch (err) { skipped.push(`${where}: ${err.message}`); return; }
+    const node = agentNode(el);
+    Object.entries(ed.set).forEach(([k, v]) => {
+      if (el.type === "include" && k !== "box" && k !== "intent" && k !== "constraint") { skipped.push(`${where}.${k}: not available for include`); return; }
+      const cur = AgentDiff.valueOf(node, k);
+      const want = k === "box" ? Object.assign({}, cur, v) : v;
+      if (AgentDiff.same(cur, want)) return;                                  // already so / 已是该值
+      if (!AgentDiff.same(cur, (ed.was || {})[k])) { skipped.push(`${where}.${k}: changed here since the export`); return; }
+      todo.push({ page, el, k, v });
+    });
+  });
+  if (todo.length) {
+    snapshot();
+    todo.forEach(({ el, k, v }) => {
+      if (k === "intent") el.note = v;
+      else if (k === "linkTo") { const p = project.pages.find(x => x.name === v); el.linkTo = p ? p.id : null; }
+      else if (k === "box") Object.assign(el, v);
+      else if (k === "states") el.states = STATES.filter(s => v.includes(s));
+      else el[k] = v;                                                         // text, constraint, color
+    });
+    const page = todo[0].page;
+    project.activePageId = page.id;
+    setSel("el", [...new Set(todo.filter(t => t.page === page).map(t => t.el.id))]);
+    render();
+  }
+  if (skipped.length) console.warn("Agent edits skipped:", skipped);
+  toast(`Applied ${todo.length} change${todo.length === 1 ? "" : "s"}` + (skipped.length ? `, skipped ${skipped.length} (see console)` : "") + (todo.length ? " — ⌘/Ctrl+Z to undo" : ""));
+  return { applied: todo.length, skipped };
+}
+const editsInput = document.createElement("input");
+editsInput.type = "file"; editsInput.accept = ".json,application/json"; editsInput.style.display = "none";
+document.body.appendChild(editsInput);
+editsInput.addEventListener("change", () => {
+  const f = editsInput.files[0];
+  if (f) f.text().then(t => applyAgentEdits(JSON.parse(t))).catch(err => { console.warn("Edits failed", err); toast("Could not apply: " + err.message); });
+  editsInput.value = "";
+});
 
 // ---- screenshots / 截图 ----
 // Drawn from the model, so selection, badges and memos never appear. 由模型重绘，不含选中框/徽标/备忘。
@@ -176,14 +244,16 @@ function makeZip(files) {   // [{ name, data: Uint8Array }]
 
 async function buildAgentPackage() {
   const names = screenFiles(), enc = new TextEncoder();
-  const files = [{ name: "ui.json", data: enc.encode(JSON.stringify(buildAgentExport(names), null, 2)) }];
+  const ui = buildAgentExport(names), files = [{ name: "ui.json", data: enc.encode(JSON.stringify(ui, null, 2)) }];
   for (const p of project.pages) {
     for (const labeled of [false, true]) {
       const png = await pagePng(p, labeled);
       files.push({ name: `screens/${names.get(p.id)}${labeled ? ".labeled" : ""}.png`, data: new Uint8Array(await png.arrayBuffer()) });
     }
   }
-  return makeZip(files);
+  const zip = makeZip(files);
+  setAgentBase(ui);
+  return zip;
 }
 
 // ---- menu / 菜单 ----
@@ -207,7 +277,10 @@ document.addEventListener("click", (e) => {
         buildAgentPackage().then(z => { download(z, CFG.agentFilename || "ui-for-ai.zip"); toast("Downloaded package"); })
           .catch(err => { console.warn("Package failed", err); toast("Package failed: " + err.message); });
       } },
-    { label: "{ } Copy JSON", action: () => copyText(JSON.stringify(buildAgentExport(), null, 2)) },
+    { label: "{ } Copy JSON", action: () => { const ui = buildAgentExport(); copyText(JSON.stringify(ui, null, 2)); setAgentBase(ui); } },
+    { label: "Δ Copy changes since last export", disabled: !agentBase(), action: copyChanges },
     { label: "🖼 Copy screenshot (this page)", action: copyScreenshot },
+    { sep: true },
+    { label: "✎ Apply agent edits…", action: () => editsInput.click() },
   ]);
 });

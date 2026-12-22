@@ -60,6 +60,9 @@ Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js`; each 
   Two levels per element: `fixed` (follow content, order and relative position) or `flexible` (free to improve; default).
 - **🤖 交给 AI For AI**: 下载打包（`ui.json` + 每页截图），或复制 JSON / 当前页截图。
   Download a package (`ui.json` + screenshots of every page), or copy the JSON / a screenshot of the current page.
+  - `Δ Copy changes`: 只复制上次交付之后的变更 / copy only what changed since the last hand-over.
+  - `✎ Apply agent edits`: 应用 agent 的修改提案。之后被人改过的字段会跳过；一次撤销可全部还原。
+    Apply changes an agent proposed. Fields you changed in the meantime are skipped; one undo reverts all.
 - **📝 元素注释 Element note**: 每个元素可写说明，导出为该元素上方的 XML 注释行（AI 易读）。
   Per-element description, exported as an XML comment line above the element.
 - **💭 Vibe Memo**: 给 AI 的自由描述，存在独立 SVG 图层，可折叠。
@@ -138,8 +141,8 @@ screens/<page>.labeled.png  标出元素 id，与 ui.json 的 id 对应 / elemen
 
 ### MCP 服务器（可选）/ MCP server (optional)
 
-`mcp_server.mjs` 让 agent 直接读取下载的包。只读、零依赖，需要 Node.js 18+。画图本身不需要它。
-`mcp_server.mjs` lets an agent read the downloaded package directly. Read-only, zero dependencies, needs Node.js 18+. The sketch tool itself does not need it.
+`mcp_server.mjs` 让 agent 直接读取下载的包。默认只读、零依赖，需要 Node.js 18+。画图本身不需要它。
+`mcp_server.mjs` lets an agent read the downloaded package directly. Read-only by default, zero dependencies, needs Node.js 18+. The sketch tool itself does not need it.
 
 ```sh
 # Claude Code（在仓库目录下执行 / run in this repo's folder）
@@ -152,8 +155,25 @@ The argument is a zip, an extracted folder, or a folder of downloads (the newest
 | 工具 / Tool | 返回 / Returns |
 |---|---|
 | `get_tree` | 结构树 / structure tree |
+| `get_changes` | 自某个 `revision` 以来的变更 / what changed since a `revision` |
 | `get_screenshot` | 页面 PNG，`labeled` 标出元素 id / page PNG, `labeled` shows element ids |
 | `get_annotations` | 意图、状态、fixed 约束、链接、备忘 / intent, states, fixed constraints, links, memos |
+| `propose_edit` | 仅在 `--allow-edits` 时：提议修改一个元素 / only with `--allow-edits`: propose a change to one element |
+
+让 agent 提议修改 / Let the agent propose changes:
+
+```sh
+claude mcp add ui_prompted -- node "$PWD/mcp_server.mjs" --allow-edits ~/Downloads
+```
+
+`propose_edit` 不会直接改设计，只在包旁边写 `ui-edits-<revision>.json`。在页面里选 `🤖 For AI` → `Apply agent edits…` 应用，再重新导出。可改：文字、意图、状态、约束、位置大小、颜色、链接。
+`propose_edit` never changes the design itself. It writes `ui-edits-<revision>.json` next to the package; apply it with `🤖 For AI` → `Apply agent edits…`, then export again. Editable: text, intent, states, constraint, box, color, link.
+
+## 测试 / Tests
+
+```sh
+node tests/run.mjs      # Node.js 22+ 与 Chrome/Chromium / Node.js 22+ and Chrome or Chromium
+```
 
 ## License
 

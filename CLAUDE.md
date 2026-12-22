@@ -21,7 +21,7 @@
 - **不要自动用浏览器打开 `index.html`**，用户会自己打开/刷新。Do NOT auto-run `open index.html`; the user opens it themselves.
 - **UI 文案只用英文**。新增按钮/标签/toast/prompt 等界面文字一律英文，不要再写中文。
   All NEW user-facing UI text (buttons, labels, toasts, prompts) must be English only.
-- **可直接 push 到 main**（2026-12-22 起，目前只有用户一人使用；不需要 PR）。推送前先跑完测试。
+- **可直接 push 到 main**（2026-12-22 起，目前只有用户一人使用；不需要 PR）。推送前先跑完测试（`node tests/run.mjs`，约 10 秒）。
   Pushing straight to main is fine (single user for now; no PR needed). Run the tests first.
 - **commit message 不要写 `Co-Authored-By`**（也不要任何 AI 署名）。No `Co-Authored-By` / AI sign-off lines in commit messages.
 - **记录（CLAUDE.md / commit）只写本项目，不提及任何其他项目/账号/路径。**
@@ -70,7 +70,11 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
   - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。
   - `style.color` 为白色（=未指定）时不写出（Markdown 同）：部分类型会画自己的默认色（如深色 footer），写白色会与截图矛盾。浮层（`FLOATING_TYPES`）不因重叠归为子元素。
-- **MCP（Issue #3）**: `mcp_server.mjs`，stdio、零依赖、只读，三个工具 get_tree/get_screenshot/get_annotations。读取 "For AI" 的 zip/文件夹，每次调用重新读取。浏览器内的改动要重新导出才可见（file:// 页面无法直接供数）。stdout 只能输出协议消息。升 `AGENT_VERSION` 时同步 `VERSION`。
+- **MCP（Issue #3）**: `mcp_server.mjs`，stdio、零依赖、默认只读：get_tree/get_changes/get_screenshot/get_annotations。读取 "For AI" 的 zip/文件夹，每次调用重新读取。浏览器内的改动要重新导出才可见（file:// 页面无法直接供数）。stdout 只能输出协议消息。升 `AGENT_VERSION` 时同步 `VERSION`。
+- **增量 changes / 修改提案 edits（Issue #3）**: `agent_diff.js` 由页面（classic script）与 MCP（require）共用，不得依赖 DOM。
+  - `revision` = 设计内容指纹（不含 id 与截图文件名）。元素先按 `name` 配对，剩余按 id 配对视为改名。
+  - 页面基线存 `<storeKey>-agent-base`，在下载包/复制 JSON/复制变更时更新。
+  - agent 不直接改设计：`--allow-edits` 时 `propose_edit` 只写 `ui-edits-<revision>.json`（带 `was`），由用户在页面应用；当前值 ≠ `was` 的字段跳过，避免覆盖人的修改。这样不需要浏览器与文件的实时同步，保持"打开即用"。
 - **示例 examples（Issue #1）**: `examples/<name>/` = sketch.json + export/ + index.html（agent 实现）+ result.png。改导出格式后要重新生成 export/。
 - **XML 转义**: `esc()` 转义 `& < > "`；解析时容忍裸 `&`（旧导出/手写）。
 - **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
@@ -120,7 +124,6 @@ project = { pages:[ { id, name, isHome, canvasW, canvasH,
   - web: `ui_prompted-web-project-v1` / `ui_prompted-web-prefs-v1`（无 legacy）
 
 ## 待办 / TODO（候选）
-- [ ] MCP 增量修改（Issue #3 后置项；目前只读）
 - [ ] 入口页 index.html 完善（目前是简陋两卡片，用户预告后续会改）
 - [ ] Import HTML 实战调优（真实网站的映射规则阈值、警告面板化而非只进 console）
 - [ ] 直接输出可粘贴的项目快照（HTML 内嵌）
