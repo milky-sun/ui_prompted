@@ -21,6 +21,7 @@
   <div class="group">
     <span class="group-label">Control</span>
     <button class="tool" data-act="newpage">＋ New</button>
+    <button class="tool" data-act="template" title="Start from a page template">▤ Template</button>
     <button class="tool" data-act="import">Import</button>
     <button class="tool" data-act="export">Export</button>
     <button class="tool" id="importHtmlBtn" title="Import an existing website (HTML/CSS) as sketch elements">⇪ Import HTML</button>
@@ -150,7 +151,52 @@ window.APP_CONFIG = {
   palette: [
     { label: "Basic",  types: ["heading", "text", "link", "rect", "image", "icon", "divider"] },
     { label: "Form",   types: ["button", "input", "textarea", "select", "checkbox", "radio"] },
-    { label: "Layout", types: ["navbar", "header", "footer", "sidebar", "section", "card", "list", "table", "video", "include"] },
+    { label: "Layout", types: ["navbar", "header", "footer", "sidebar", "section", "tabs", "card", "list", "table", "video", "include"] },
+    { label: "Overlay", types: ["dialog", "toast"] },
+  ],
+  // page skeletons; coordinates derive from the canvas size / 页面骨架，坐标按画布尺寸计算
+  templates: [
+    { label: "🚀 Landing page", name: "Landing", build(W, H) {
+      const m = Math.round(W * 0.06), cw3 = (W - m * 2 - 48) / 3;
+      return [
+        { type: "navbar", name: "main-nav", x: 0, y: 0, w: W, h: 64, text: "Features,Pricing,Contact" },
+        { type: "header", name: "hero", x: 0, y: 64, w: W, h: 260, text: "Hero headline", note: "States the main value in one sentence" },
+        { type: "button", name: "primary-cta", x: W / 2 - 80, y: 250, w: 160, h: 44, text: "Get started", color: "#5b9dff", note: "Primary action; must stand out most on this page" },
+        ...[1, 2, 3].map((n, i) => ({ type: "card", name: "feature-" + n, x: m + i * (cw3 + 24), y: 364, w: cw3, h: 200, text: "Feature " + n })),
+        { type: "footer", name: "site-footer", x: 0, y: Math.max(604, H - 100), w: W, h: 100 },
+      ];
+    } },
+    { label: "📊 Dashboard", name: "Dashboard", build(W, H) {
+      const sw = Math.min(220, W * 0.25), x0 = sw + 24, iw = W - x0 - 24, kw = (iw - 48) / 3;
+      return [
+        { type: "sidebar", name: "side-menu", x: 0, y: 0, w: sw, h: H, text: "Overview,Reports,Settings" },
+        { type: "heading", name: "page-title", x: x0, y: 20, w: iw, h: 40, text: "Overview" },
+        ...[1, 2, 3].map((n, i) => ({ type: "card", name: "kpi-" + n, x: x0 + i * (kw + 24), y: 76, w: kw, h: 110, text: "KPI " + n, states: ["loading", "error"] })),
+        { type: "section", name: "main-chart", x: x0, y: 210, w: iw, h: 230, text: "Chart", states: ["empty", "loading", "error"] },
+        { type: "table", name: "recent-items", x: x0, y: 464, w: iw, h: Math.max(140, H - 488), text: "Name,Status,Updated", states: ["empty", "loading", "error"] },
+      ];
+    } },
+    { label: "📝 Form", name: "Form", build(W, H) {
+      const w = Math.min(480, W - 48), x = (W - w) / 2;
+      return [
+        { type: "heading", name: "form-title", x, y: 60, w, h: 40, text: "Create account" },
+        { type: "input", name: "name-field", x, y: 124, w, h: 44, text: "Name", states: ["error"] },
+        { type: "input", name: "email-field", x, y: 184, w, h: 44, text: "Email", states: ["error"] },
+        { type: "select", name: "plan-select", x, y: 244, w, h: 44, text: "Plan" },
+        { type: "checkbox", name: "terms-check", x, y: 308, w, h: 24, text: "I agree to the terms", states: ["error"] },
+        { type: "button", name: "submit-button", x, y: 356, w, h: 46, text: "Sign up", color: "#5b9dff", states: ["loading", "disabled"], note: "Disabled until all required fields are valid" },
+      ];
+    } },
+    { label: "🗂 Admin list", name: "Admin list", build(W, H) {
+      const m = 32, w = W - m * 2;
+      return [
+        { type: "navbar", name: "app-nav", x: 0, y: 0, w: W, h: 64, text: "Items,Users,Settings" },
+        { type: "heading", name: "page-title", x: m, y: 88, w: w - 180, h: 40, text: "Items" },
+        { type: "button", name: "create-button", x: W - m - 140, y: 88, w: 140, h: 40, text: "New item", color: "#5b9dff" },
+        { type: "input", name: "search-field", x: m, y: 148, w: Math.min(360, w), h: 38, text: "Search..." },
+        { type: "table", name: "items-table", x: m, y: 206, w, h: Math.max(200, H - 238), text: "Name,Owner,Status,Actions", states: ["empty", "loading", "error"] },
+      ];
+    } },
   ],
   types: {
     heading: {
@@ -236,35 +282,6 @@ window.APP_CONFIG = {
         // resize grip at bottom-right / 右下角拖拽纹
         line(g, el.w - 10, el.h - 3, el.w - 3, el.h - 10, "#9aa0ad");
         line(g, el.w - 6, el.h - 3, el.w - 3, el.h - 6, "#9aa0ad");
-      },
-    },
-    select: {
-      label: "▾ Select", w: 200, h: 38, text: "Option", textPos: "ml",
-      draw(g, el) {
-        const op = el.opacity != null ? el.opacity : 1;
-        rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 4);
-        const s = 14, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Option", "#444", s, p.anchor);
-        label(g, el.w - 12, el.h / 2 + 5, "▾", "#8a8f99", 14, "end");
-      },
-    },
-    checkbox: {
-      label: "☑ Checkbox", w: 160, h: 24, text: "Checkbox",
-      draw(g, el) {
-        const op = el.opacity != null ? el.opacity : 1;
-        const cy = el.h / 2;
-        rect(g, 0, cy - 8, 16, 16, "#ffffff", op, "#3a3d47", 3);
-        label(g, 8, cy + 5, "✓", "#2563eb", 13, "middle", 700);
-        label(g, 24, cy + 5, el.text || "Checkbox", "#1d2330", 14, "start");
-      },
-    },
-    radio: {
-      label: "◉ Radio", w: 160, h: 24, text: "Radio",
-      draw(g, el) {
-        const cy = el.h / 2;
-        circle(g, 8, cy, 8, "#ffffff", "#3a3d47");
-        circle(g, 8, cy, 4, "#2563eb", "none");
-        label(g, 24, cy + 5, el.text || "Radio", "#1d2330", 14, "start");
       },
     },
     navbar: {
@@ -442,12 +459,13 @@ window.APP_CONFIG = {
           id: nextId("e"), type: e.type, x: e.x, y: e.y, w: e.w, h: e.h,
           text: e.text || "", note: e.note || "", textPos: e.textPos || null,
           color: e.color || "#ffffff", opacity: e.opacity != null ? e.opacity : 1,
-          linkTo: null, ref: null,
+          linkTo: null, ref: null, states: [],
           groupId: e.groupKey ? (gmap[e.groupKey] || (gmap[e.groupKey] = nextId("g"))) : null,
         };
         if (e.linkToPage) el._linkToPage = e.linkToPage;
         p.elements.push(el);
       });
+      ensureNames(p);
     });
     // wire iframe placeholder boxes to their sub-pages / 接好 iframe 框 → 子页
     Object.values(pageMap).forEach(p => p.elements.forEach(el => {

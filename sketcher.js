@@ -12,9 +12,83 @@ const STORE_KEY_LEGACY = CFG.storeKeyLegacy;  // pre-rename key; read once for m
 // Element type registry / 元素类型注册表
 // include is engine-built-in: it needs project access and drawShapes recursion.
 // include 是引擎内置类型：需要访问 project 并递归 drawShapes。
+// Types below are shared by all pages; a page shows them by listing them in its palette
+// and may override them in CFG.types. 以下为各页共享类型，由各页 palette 决定是否显示。
 const TYPES = Object.assign({
   include: { label: "📦 Include", title: "Embed another page as an element", w: 170, h: 130, text: "" },
+  select: {
+    label: "▾ Select", w: 200, h: 38, text: "Option", textPos: "ml",
+    draw(g, el) {
+      const op = el.opacity != null ? el.opacity : 1;
+      rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 4);
+      const s = 14, p = textXY(el, s);
+      label(g, p.x, p.y, el.text || "Option", "#444", s, p.anchor);
+      label(g, el.w - 12, el.h / 2 + 5, "▾", "#8a8f99", 14, "end");
+    },
+  },
+  checkbox: {
+    label: "☑ Checkbox", w: 160, h: 24, text: "Checkbox",
+    draw(g, el) {
+      const op = el.opacity != null ? el.opacity : 1;
+      const cy = el.h / 2;
+      rect(g, 0, cy - 8, 16, 16, "#ffffff", op, "#3a3d47", 3);
+      label(g, 8, cy + 5, "✓", "#2563eb", 13, "middle", 700);
+      label(g, 24, cy + 5, el.text || "Checkbox", "#1d2330", 14, "start");
+    },
+  },
+  radio: {
+    label: "◉ Radio", w: 160, h: 24, text: "Radio",
+    draw(g, el) {
+      const cy = el.h / 2;
+      circle(g, 8, cy, 8, "#ffffff", "#3a3d47");
+      circle(g, 8, cy, 4, "#2563eb", "none");
+      label(g, 24, cy + 5, el.text || "Radio", "#1d2330", 14, "start");
+    },
+  },
+  tabs: {
+    label: "⊟ Tabs", title: "Tab strip; comma-separated labels, first one is active", w: 320, h: 44, text: "Tab 1,Tab 2,Tab 3",
+    draw(g, el) {
+      const op = el.opacity != null ? el.opacity : 1;
+      rect(g, 0, 0, el.w, el.h, el.color, op, "none", 0);
+      line(g, 0, el.h, el.w, el.h, "#e2e5ea");
+      const items = (el.text || "Tab").split(",").map(s => s.trim()).filter(Boolean);
+      const tw = el.w / Math.max(1, items.length);
+      items.forEach((it, i) => {
+        label(g, (i + 0.5) * tw, el.h / 2 + 5, it, i === 0 ? "#2563eb" : "#4a4f59", 14, "middle", i === 0 ? 600 : 400);
+        if (i === 0) rect(g, 0, el.h - 3, tw, 3, "#2563eb", op, "none", 0);
+      });
+    },
+  },
+  dialog: {
+    label: "❐ Dialog", title: "Modal dialog", w: 320, h: 180, text: "Dialog title",
+    place(el, W, H) { el.w = Math.min(el.w, W - 32); el.x = (W - el.w) / 2; el.y = Math.max(0, (H - el.h) / 2); },
+    draw(g, el) {
+      const op = el.opacity != null ? el.opacity : 1;
+      rect(g, 3, 5, el.w, el.h, "#00000030", op, "none", 12);
+      rect(g, 0, 0, el.w, el.h, el.color, op, "#c4c9d2", 12);
+      label(g, 20, 34, el.text || "Dialog title", "#1d2330", 17, "start", 700);
+      label(g, el.w - 18, 32, "✕", "#8a8f99", 14, "end");
+      rect(g, 20, 54, el.w - 40, 8, "#e6e8ec", op, "none", 4);
+      rect(g, 20, 72, (el.w - 40) * 0.6, 8, "#e6e8ec", op, "none", 4);
+      rect(g, el.w - 184, el.h - 50, 76, 34, "#ffffff", op, "#c4c9d2", 6);
+      label(g, el.w - 146, el.h - 28, "Cancel", "#4a4f59", 13, "middle");
+      rect(g, el.w - 96, el.h - 50, 76, 34, "#2563eb", op, "none", 6);
+      label(g, el.w - 58, el.h - 28, "OK", "#ffffff", 13, "middle", 600);
+    },
+  },
+  toast: {
+    label: "▬ Toast", title: "Toast / snackbar", w: 300, h: 44, text: "Saved", color: "#2b2f3a",
+    place(el, W, H) { el.w = Math.min(el.w, W - 32); el.x = (W - el.w) / 2; el.y = Math.max(0, H - el.h - 80); },
+    draw(g, el) {
+      rect(g, 0, 0, el.w, el.h, el.color || "#2b2f3a", el.opacity != null ? el.opacity : 1, "none", 8);
+      label(g, 16, el.h / 2 + 5, el.text || "Saved", "#ffffff", 14, "start");
+    },
+  },
 }, CFG.types);
+
+// States an element must handle besides its default look. An attribute, not separate elements.
+// 元素除默认外还需实现的状态；作为属性而非独立元素。
+const STATES = ["empty", "loading", "error", "disabled"];
 
 // Canvas presets / 画面预设
 const CANVAS_PRESETS = CFG.canvasPresets;
@@ -145,6 +219,31 @@ function createPage(name) {
   project.pages.push(p);
   return p;
 }
+// ---- semantic names / 语义名 ----
+// Every element has a name that is unique within its page, so an AI can refer to it.
+// 每个元素都有页内唯一的语义名，便于 AI 指代。
+function cleanName(v) { return String(v == null ? "" : v).trim().replace(/[<>&"'`]/g, "").replace(/\s+/g, "-"); }
+function uniqueName(used, want) {
+  if (!used.has(want)) return want;
+  const base = want.replace(/-\d+$/, "");
+  let n = 2;
+  while (used.has(base + "-" + n)) n++;
+  return base + "-" + n;
+}
+function usedNames(page, except) { return new Set(page.elements.filter(e => e !== except).map(e => e.name)); }
+function newName(page, type) { return uniqueName(usedNames(page), type + "-1"); }
+// give missing names, resolve duplicates (first one keeps its name) / 补全并去重
+function ensureNames(page) {
+  const used = new Set();
+  const missing = [];
+  (page.elements || []).forEach(e => {
+    e.name = cleanName(e.name);
+    if (!e.name || used.has(e.name)) { missing.push(e); return; }
+    used.add(e.name);
+  });
+  missing.forEach(e => { e.name = uniqueName(used, e.name || e.type + "-1"); used.add(e.name); });
+}
+
 // fill defaults for old data / 兼容旧数据
 function migrate() {
   if (!project.pages) return;
@@ -153,7 +252,8 @@ function migrate() {
     if (!p.canvasW) p.canvasW = CFG.defaultCanvas.w;
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
-    (p.elements || []).forEach(e => { if (e.note == null) e.note = ""; if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; });
+    (p.elements || []).forEach(e => { if (e.note == null) e.note = ""; if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
+    ensureNames(p);
   });
 }
 
@@ -357,6 +457,16 @@ function buildElement(el) {
     const ttl = document.createElementNS(SVGNS, "title");
     ttl.textContent = el.note; n.appendChild(ttl);
     g.appendChild(n);
+  }
+  // states badge / 状态标记
+  if (el.states && el.states.length) {
+    const txt = el.states.join(" · "), bw = txt.length * 5.6 + 12;
+    const b = document.createElementNS(SVGNS, "g");
+    b.setAttribute("transform", `translate(${Math.max(el.w - bw, -el.x)},${el.h - 6})`);
+    b.setAttribute("pointer-events", "none");
+    rect(b, 0, 0, bw, 14, "#7c5cd6", 0.92, "none", 7);
+    label(b, bw / 2, 10.5, txt, "#ffffff", 9.5, "middle", 600);
+    g.appendChild(b);
   }
   // link badge / 链接标记
   if (el.linkTo) {
@@ -562,7 +672,8 @@ function renderProps() {
   const pageOpts = (selId) => otherPages
     .map(p => `<option value="${p.id}" ${selId === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("");
 
-  let html = `<div class="field"><label>Type</label><div>${obj.type}</div></div>`;
+  let html = `<div class="field"><label>Type</label><div>${obj.type}</div></div>` +
+    `<div class="field"><label>Name (unique in page, for AI)</label><input type="text" id="pName" value="${escapeHtml(obj.name || "")}"></div>`;
 
   if (obj.type === "include") {
     html += `<div class="field"><label>📦 Embed page</label>` +
@@ -582,6 +693,11 @@ function renderProps() {
       `<div style="flex:1"><label>Opacity</label><input type="range" id="pOp" min="0" max="1" step="0.05" value="${obj.opacity != null ? obj.opacity : 1}"></div></div>`;
   }
 
+  if (obj.type !== "include") {
+    html += `<div class="field"><label>States to implement (besides default)</label><div class="state-grid">` +
+      STATES.map(st => `<label><input type="checkbox" data-state="${st}" ${(obj.states || []).includes(st) ? "checked" : ""}> ${st}</label>`).join("") +
+      `</div></div>`;
+  }
   html += `<div class="field"><label>📝 Note (description for AI)</label>` +
     `<textarea id="pNote" placeholder="${CFG.notePlaceholder || "e.g. main login button, validates email on tap…"}">${escapeHtml(obj.note || "")}</textarea></div>` +
     `<div class="field row">` +
@@ -623,6 +739,16 @@ function renderProps() {
       snapshot(); obj.textPos = b.dataset.pos; save(); renderCanvas(); renderProps();
     });
   }
+  $("#pName").onchange = (e) => {
+    const want = cleanName(e.target.value) || obj.type + "-1";
+    obj.name = uniqueName(usedNames(activePage(), obj), want);
+    if (obj.name !== e.target.value) { if (obj.name !== want) toast("Name in use — renamed to " + obj.name); e.target.value = obj.name; }
+    save();
+  };
+  body.querySelectorAll("[data-state]").forEach(c => c.onchange = () => {
+    obj.states = STATES.filter(st => body.querySelector(`[data-state="${st}"]`).checked);
+    renderCanvas(); save();
+  });
   $("#pNote").oninput = (e) => { obj.note = e.target.value; renderCanvas(); save(); };
   ["W","H","X","Y"].forEach(k => {
     $("#p" + k).onchange = (e) => {
@@ -761,6 +887,7 @@ function cloneInto(srcEls, offset) {
     c.y = clamp((s.y || 0) + offset, 0, ch() - (s.h || 40));
     if (s.groupId) { if (!gmap[s.groupId]) gmap[s.groupId] = nextId("g"); c.groupId = gmap[s.groupId]; }
     else c.groupId = null;
+    c.name = uniqueName(usedNames(activePage()), c.name || c.type + "-1");
     activePage().elements.push(c);
     newIds.push(c.id);
   });
@@ -841,6 +968,8 @@ function flattenInclude(el) {
         text: e.text || "", note: e.note || "",
         color: e.color || "#ffffff", opacity: e.opacity != null ? e.opacity : 1,
         linkTo: e.linkTo || null, ref: null,
+        textPos: e.textPos || null, groupId: null,
+        name: e.name, states: (e.states || []).slice(),
       });
     });
   }
@@ -849,6 +978,7 @@ function flattenInclude(el) {
   bake(ref, el.x, el.y, sc, 0);
   const page = activePage();
   page.elements = page.elements.filter(x => x.id !== el.id).concat(added);
+  ensureNames(page);
   clearSel();
   render();
   toast(`Flattened into ${added.length} elements`);
@@ -917,6 +1047,7 @@ function addElement(type, x, y) {
     color: d.color || $("#fillColor").value,
     opacity: parseFloat($("#opacity").value),
     linkTo: null, ref: null, groupId: null,
+    name: newName(activePage(), type), states: [],
   };
   // structural elements snap into place via the type's place() hook
   // 结构性元素通过类型的 place() 钩子自动吸附
@@ -925,6 +1056,35 @@ function addElement(type, x, y) {
   setSel("el", [el.id]);
   render();
   if (type === "include") toast("Pick a page to embed →");
+}
+
+// ---- page templates / 页面骨架模板 ----
+// CFG.templates: [{ label, name, build(W, H) → [{ type, name, x, y, w, h, text?, color?, note?, states? }] }]
+// Fills the current page when it is empty, otherwise adds a new page. 空页则填入，否则新建页。
+function openTemplateMenu(x, y) {
+  openPopmenu(x, y, (CFG.templates || []).map(t => ({ label: t.label, action: () => applyTemplate(t) })));
+}
+function applyTemplate(t) {
+  snapshot();
+  let p = activePage();
+  if (p.elements.length || p.memos.length) {
+    let name = t.name, n = 2;
+    while (project.pages.some(q => q.name === name)) name = t.name + " " + n++;
+    const size = { w: p.canvasW, h: p.canvasH };
+    p = createPage(name);
+    p.canvasW = size.w; p.canvasH = size.h;
+    project.activePageId = p.id;
+  }
+  t.build(p.canvasW, p.canvasH).forEach(e => {
+    const d = TYPES[e.type];
+    p.elements.push(Object.assign({
+      id: nextId("e"), w: d.w, h: d.h, text: d.text || "", note: "", textPos: null,
+      color: d.color || "#ffffff", opacity: 1, linkTo: null, ref: null, groupId: null, states: [],
+    }, e));
+  });
+  ensureNames(p);
+  clearSel(); render();
+  toast(`Added "${t.name}" template — ⌘/Ctrl+Z to undo`);
 }
 
 function addMemo(x, y) {
@@ -1210,6 +1370,9 @@ document.addEventListener("click", (e) => {
   if (act === "newpage") {
     const name = prompt("New page name:", "Page " + (project.pages.length + 1));
     if (name !== null) { snapshot(); const p = createPage(name.trim() || undefined); project.activePageId = p.id; clearSel(); render(); }
+  } else if (act === "template") {
+    const b = btn.getBoundingClientRect();
+    openTemplateMenu(b.left, b.bottom + 4);
   } else if (act === "export") {
     exportJSON();
   } else if (act === "import") {
@@ -1332,13 +1495,15 @@ function emitEl(el, ind) {
     s += `${ind}<!-- ${el.note.replace(/\r?\n/g, " ").replace(/--+/g, "—").trim()} -->\n`;
   }
   let attrs;
+  const nm = `name="${esc(el.name)}"`;
   if (el.type === "include") {
-    attrs = [`ref="${esc(pageNameById(el.ref))}"`, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`];
+    attrs = [nm, `ref="${esc(pageNameById(el.ref))}"`, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`];
   } else {
-    attrs = [`x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`,
+    attrs = [nm, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`,
              `color="${el.color}"`, `opacity="${el.opacity != null ? el.opacity : 1}"`];
     if (el.text) attrs.push(`text="${esc(el.text)}"`);
     if (el.textPos) attrs.push(`textpos="${el.textPos}"`);
+    if (el.states && el.states.length) attrs.push(`states="${el.states.join(",")}"`);
     if (el.linkTo) attrs.push(`link="${esc(pageNameById(el.linkTo))}"`);
   }
   s += `${ind}<${el.type} ${attrs.join(" ")}/>\n`;
@@ -1352,7 +1517,11 @@ function buildMarkdown() {
   const target = project.target || CFG.defaultTarget;
   const home = project.pages.find(p => p.isHome);
   md += `> Target: ${target}\n`;
-  md += `> Entry point (first screen shown on app launch): ${home ? "`" + home.name + "`" : "—"}\n\n`;
+  md += `> Entry point (first screen shown on app launch): ${home ? "`" + home.name + "`" : "—"}\n`;
+  if (project.pages.some(p => p.elements.some(e => e.states && e.states.length))) {
+    md += "> `states`: UI states to implement for that element in addition to its default look\n";
+  }
+  md += "\n";
 
   project.pages.forEach(p => {
     md += `## ${p.name}${p.isHome ? " (entry point)" : ""}\n\n`;
@@ -1381,7 +1550,7 @@ function buildMarkdown() {
     const links = p.elements.filter(e => e.linkTo);
     if (links.length) {
       md += `### 🔗 Links\n`;
-      links.forEach(e => { md += `- **${e.type}**${e.text ? ` "${e.text}"` : ""} → **${pageNameById(e.linkTo)}**\n`; });
+      links.forEach(e => { md += `- **${e.type}** \`${e.name}\`${e.text ? ` "${e.text}"` : ""} → **${pageNameById(e.linkTo)}**\n`; });
       md += "\n";
     }
   });
@@ -1459,6 +1628,8 @@ function parseScreen(xml, page, id, linkFix, refFix) {
       color: node.getAttribute("color") || "#ffffff",
       opacity: node.getAttribute("opacity") != null ? parseFloat(node.getAttribute("opacity")) : 1,
       linkTo: null, ref: null, groupId: groupId || null,
+      name: node.getAttribute("name") || "",     // blanks and duplicates are fixed by migrate()
+      states: (node.getAttribute("states") || "").split(",").map(v => v.trim()),
     };
     const lk = node.getAttribute("link"); if (lk) linkFix.push({ el, name: lk });
     const rf = node.getAttribute("ref"); if (rf) refFix.push({ el, name: rf });

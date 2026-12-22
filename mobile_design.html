@@ -21,6 +21,7 @@
   <div class="group">
     <span class="group-label">Control</span>
     <button class="tool" data-act="newpage">＋ New</button>
+    <button class="tool" data-act="template" title="Start from a page template">▤ Template</button>
     <button class="tool" data-act="import">Import</button>
     <button class="tool" data-act="export">Export</button>
     <button class="tool" data-act="clear" title="Clear everything (all pages)">🗑 Clear</button>
@@ -144,8 +145,57 @@ window.APP_CONFIG = {
   mdFilename: "android-ui.md",
   jsonFilename: "ui_prompted-project.json",
   palette: [
-    { label: "Basic",      types: ["text", "rect", "image", "icon", "button", "textfield", "toggle", "divider"] },
-    { label: "Components", types: ["card", "list", "topbar", "bottombar", "fab", "include"] },
+    { label: "Basic",      types: ["text", "rect", "image", "icon", "divider"] },
+    { label: "Form",       types: ["button", "textfield", "select", "checkbox", "radio", "toggle"] },
+    { label: "Components", types: ["card", "list", "tabs", "topbar", "bottombar", "fab", "include"] },
+    { label: "Overlay",    types: ["dialog", "sheet", "toast"] },
+  ],
+  // page skeletons; coordinates derive from the canvas size / 页面骨架，坐标按画布尺寸计算
+  templates: [
+    { label: "🔑 Login", name: "Login", build(W, H) {
+      const x = 32, w = W - 64, y = Math.round(H * 0.16);
+      return [
+        { type: "image", name: "app-logo", x: W / 2 - 40, y, w: 80, h: 80, text: "Logo" },
+        { type: "text", name: "welcome-text", x, y: y + 104, w, h: 32, text: "Welcome back", textPos: "mc" },
+        { type: "textfield", name: "email-field", x, y: y + 164, w, h: 48, text: "Email", states: ["error"] },
+        { type: "textfield", name: "password-field", x, y: y + 226, w, h: 48, text: "Password", states: ["error"] },
+        { type: "button", name: "login-button", x, y: y + 298, w, h: 48, text: "Log in", color: "#5b9dff", states: ["loading", "disabled"], note: "Primary action; disabled until both fields are filled" },
+      ];
+    } },
+    { label: "☰ List", name: "List", build(W, H) {
+      return [
+        { type: "topbar", name: "top-bar", x: 0, y: 0, w: W, h: 56, text: "Items" },
+        { type: "textfield", name: "search-field", x: 16, y: 72, w: W - 32, h: 44, text: "Search..." },
+        { type: "list", name: "item-list", x: 16, y: 132, w: W - 32, h: H - 208, states: ["empty", "loading", "error"] },
+        { type: "bottombar", name: "bottom-nav", x: 0, y: H - 60, w: W, h: 60 },
+        { type: "fab", name: "add-button", x: W - 72, y: H - 132, note: "Opens the create screen" },
+      ];
+    } },
+    { label: "📄 Detail", name: "Detail", build(W, H) {
+      const w = W - 32;
+      return [
+        { type: "topbar", name: "top-bar", x: 0, y: 0, w: W, h: 56, text: "Detail" },
+        { type: "image", name: "cover-image", x: 0, y: 56, w: W, h: 200, states: ["loading", "error"] },
+        { type: "text", name: "item-title", x: 16, y: 272, w, h: 32, text: "Item title" },
+        { type: "card", name: "description-card", x: 16, y: 320, w, h: Math.max(100, H - 412), text: "Description", states: ["loading"] },
+        { type: "button", name: "primary-action", x: 16, y: H - 68, w, h: 48, text: "Continue", color: "#5b9dff", states: ["loading", "disabled"] },
+      ];
+    } },
+    { label: "⚙ Settings", name: "Settings", build(W, H) {
+      const rows = ["Notifications", "Dark mode", "Location"];
+      return [
+        { type: "topbar", name: "top-bar", x: 0, y: 0, w: W, h: 56, text: "Settings" },
+        ...rows.flatMap((t, i) => {
+          const key = t.toLowerCase().replace(/\s+/g, "-"), y = 76 + i * 60;
+          return [
+            { type: "text", name: key + "-label", x: 16, y: y + 8, w: W - 100, h: 28, text: t },
+            { type: "toggle", name: key + "-toggle", x: W - 68, y: y + 7 },
+            { type: "divider", name: key + "-divider", x: 16, y: y + 50, w: W - 32, h: 1 },
+          ];
+        }),
+        { type: "button", name: "logout-button", x: 16, y: 280, w: W - 32, h: 46, text: "Log out", note: "Asks for confirmation in a dialog" },
+      ];
+    } },
   ],
   // Each type: defaults (w/h/text/color), optional textPos / posPicker / place(),
   // and draw(g, el) using engine helpers rect/label/line/circle/textXY.
@@ -264,6 +314,16 @@ window.APP_CONFIG = {
           circle(g, cx, el.h * 0.32, 8, i === 0 ? "#5b9dff" : "#b9bfca", "none");
           label(g, cx, el.h * 0.78, it, i === 0 ? "#5b9dff" : "#8a8f99", 11, "middle");
         });
+      },
+    },
+    sheet: {
+      label: "▂ Bottom Sheet", w: 360, h: 260, text: "Sheet title",
+      place(el, W, H) { el.w = W; el.x = 0; el.y = Math.max(0, H - el.h); },
+      draw(g, el) {
+        const op = el.opacity != null ? el.opacity : 1;
+        rect(g, 0, 0, el.w, el.h, el.color, op, "#c4c9d2", 16);
+        rect(g, el.w / 2 - 18, 9, 36, 4, "#c4c9d2", op, "none", 2);   // drag handle / 拖拽条
+        label(g, 20, 42, el.text || "Sheet title", "#1d2330", 16, "start", 700);
       },
     },
     fab: {

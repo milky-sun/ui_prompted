@@ -4,6 +4,19 @@
 > 快速绘制界面 → 输出可直接喂给 AI 的 Markdown。
 > Sketch a UI fast → export Markdown you can paste straight into an AI prompt.
 
+## 适用范围 / Scope
+
+把"我想要这样"从语言变成结构，交给 AI agent 实现。
+Turn "I want it like this" from words into structure, and hand it to an AI agent to build.
+
+| | 场景 / Use case |
+|---|---|
+| ✅ 适合 Good fit | 由 agent 负责实现的 UI：落地页、dashboard、表单、内部工具、游戏 UI<br>UI that an agent will implement: landing pages, dashboards, forms, internal tools, game UI |
+| ❌ 不适合 Not for | 品牌视觉、像素级设计稿（请用 Figma 等专业设计工具）<br>Brand visuals and pixel-perfect design files (use a design tool such as Figma) |
+
+功能取舍只看一点：是否缩短从原型到实现的距离。不做通用绘图功能。
+Features are judged by one question: does it shorten the way from sketch to implementation? General drawing features are out of scope.
+
 ## 用法 / Usage
 
 直接在浏览器中打开 `index.html`，选择设计类型。无需安装、无需构建。
@@ -27,11 +40,19 @@ Shared engine `sketcher.js` + `sketcher.css`; each page carries only its own `AP
 - **三种视图 Three views**: 🎨 设计 Visual / { } 代码 Code / ▶ 预览 Preview，工具栏一键切换。
   Switch between visual editing, an editable Markdown+XML code editor, and an interactive preview.
 - **绘制 Draw**: 从工具栏拖拽到画布。Drag from the toolbar onto the canvas.
-  - 手机端 Mobile — Text / Frame / Image / Icon / Button / Textfield / Toggle / Divider / Card / List / Top Bar / Bottom Bar / FAB / Include
-  - 网页端 Webpage — Heading / Text / Link / Frame / Image / Icon / Divider / Button / Input / Textarea / Select / Checkbox / Radio / Navbar / Header / Footer / Sidebar / Section / Card / List / Table / Video / Include
+  - 手机端 Mobile — Text / Frame / Image / Icon / Divider / Button / Textfield / Select / Checkbox / Radio / Toggle / Card / List / Tabs / Top Bar / Bottom Bar / FAB / Include / Dialog / Bottom Sheet / Toast
+  - 网页端 Webpage — Heading / Text / Link / Frame / Image / Icon / Divider / Button / Input / Textarea / Select / Checkbox / Radio / Navbar / Header / Footer / Sidebar / Section / Tabs / Card / List / Table / Video / Include / Dialog / Toast
 - **🎯 目标平台 Target**: 选择目标平台（手机端: Android/iOS/…；网页端: Web/PWA/…），作为提示写进导出的 Markdown（`> Target: …`）。
   Pick a target platform; it's written into the exported Markdown as a hint for the AI.
 - **样式 Style**: 颜色 + 透明度 / color + opacity.
+- **▤ 页面模板 Templates**: 从常用页面骨架开始。空页直接填入，否则新建一页。
+  Start from a common page skeleton. Fills the current page if it is empty, otherwise adds a page.
+  - Mobile — Login / List / Detail / Settings
+  - Webpage — Landing page / Dashboard / Form / Admin list
+- **🏷 语义名 Name**: 每个元素都有页内唯一的名字（自动生成，可改），导出为 `name`，方便 AI 指代。
+  Every element has a name that is unique within its page (generated, editable), exported as `name` so the AI can refer to it.
+- **状态 States**: 勾选元素除默认外还要实现的状态（empty / loading / error / disabled），导出为 `states`。
+  Tick the states an element needs besides its default look; exported as `states`.
 - **📝 元素注释 Element note**: 每个元素可写说明，导出为该元素上方的 XML 注释行（AI 易读）。
   Per-element description, exported as an XML comment line above the element.
 - **💭 Vibe Memo**: 给 AI 的自由描述，存在独立 SVG 图层，可折叠。
@@ -70,12 +91,14 @@ Markdown container + XML-flavored UI structure:
 
 > Target: Android
 > Entry point (first screen shown on app launch): `Home`
+> `states`: UI states to implement for that element in addition to its default look
 
 ## Home (entry point)
 
 ​```xml
 <screen name="Home" home="true" width="360" height="720">
-  <button x="40" y="600" w="280" h="46" color="#5b9dff" opacity="1" text="Login" link="Dashboard"/>
+  <!-- Primary action; disabled until both fields are filled -->
+  <button name="login-button" x="40" y="600" w="280" h="46" color="#5b9dff" opacity="1" text="Login" states="loading,disabled" link="Dashboard"/>
 </screen>
 ​```
 
@@ -83,7 +106,7 @@ Markdown container + XML-flavored UI structure:
 - `@(40,80)` make the header feel calm and modern
 
 ### 🔗 Links
-- **button** "Login" → **Dashboard**
+- **button** `login-button` "Login" → **Dashboard**
 ```
 
 ## License

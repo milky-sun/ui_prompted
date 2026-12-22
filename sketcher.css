@@ -252,3 +252,8 @@
     border-radius: 4px; padding: 2px 6px; font-size: 14px;
     font-family: inherit; outline: none;
   }
+
+/* states checkboxes in the property panel / 属性面板的状态勾选 */
+#props .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+#props .state-grid label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+#props .state-grid input { width: auto; margin: 0; }
