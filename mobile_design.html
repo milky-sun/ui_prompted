@@ -24,6 +24,7 @@
     <button class="tool" data-act="template" title="Start from a page template">▤ Template</button>
     <button class="tool" data-act="import">Import</button>
     <button class="tool" data-act="export">Export</button>
+    <button class="tool" data-act="agent" title="Hand this design to an AI agent">🤖 For AI</button>
     <button class="tool" data-act="clear" title="Clear everything (all pages)">🗑 Clear</button>
   </div>
 
@@ -142,6 +143,7 @@ window.APP_CONFIG = {
     { label: "Web 1280×800",     w: 1280, h: 800 },
     { label: "Desktop 1440×900", w: 1440, h: 900 },
   ],
+  agentFilename: "mobile-ui-for-ai.zip",
   mdFilename: "android-ui.md",
   jsonFilename: "ui_prompted-project.json",
   palette: [
@@ -339,5 +341,6 @@ window.APP_CONFIG = {
 };
 </script>
 <script src="sketcher.js"></script>
+<script src="agent_export.js"></script>
 </body>
 </html>

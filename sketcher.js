@@ -252,7 +252,7 @@ function migrate() {
     if (!p.canvasW) p.canvasW = CFG.defaultCanvas.w;
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
-    (p.elements || []).forEach(e => { if (e.note == null) e.note = ""; if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
+    (p.elements || []).forEach(e => { if (e.note == null) e.note = ""; if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
   });
 }
@@ -458,6 +458,8 @@ function buildElement(el) {
     ttl.textContent = el.note; n.appendChild(ttl);
     g.appendChild(n);
   }
+  // fixed badge / 固定约束标记
+  if (el.constraint === "fixed") label(g, el.note && el.note.trim() ? 20 : 5, 15, "📌", "#c2410c", 11);
   // states badge / 状态标记
   if (el.states && el.states.length) {
     const txt = el.states.join(" · "), bw = txt.length * 5.6 + 12;
@@ -693,6 +695,9 @@ function renderProps() {
       `<div style="flex:1"><label>Opacity</label><input type="range" id="pOp" min="0" max="1" step="0.05" value="${obj.opacity != null ? obj.opacity : 1}"></div></div>`;
   }
 
+  html += `<div class="field"><label>Constraint (for AI)</label><select id="pConstraint">` +
+    `<option value="flexible">Flexible — free to improve</option>` +
+    `<option value="fixed" ${obj.constraint === "fixed" ? "selected" : ""}>📌 Fixed — must follow</option></select></div>`;
   if (obj.type !== "include") {
     html += `<div class="field"><label>States to implement (besides default)</label><div class="state-grid">` +
       STATES.map(st => `<label><input type="checkbox" data-state="${st}" ${(obj.states || []).includes(st) ? "checked" : ""}> ${st}</label>`).join("") +
@@ -745,6 +750,7 @@ function renderProps() {
     if (obj.name !== e.target.value) { if (obj.name !== want) toast("Name in use — renamed to " + obj.name); e.target.value = obj.name; }
     save();
   };
+  $("#pConstraint").onchange = (e) => { obj.constraint = e.target.value; renderCanvas(); save(); };
   body.querySelectorAll("[data-state]").forEach(c => c.onchange = () => {
     obj.states = STATES.filter(st => body.querySelector(`[data-state="${st}"]`).checked);
     renderCanvas(); save();
@@ -969,7 +975,7 @@ function flattenInclude(el) {
         color: e.color || "#ffffff", opacity: e.opacity != null ? e.opacity : 1,
         linkTo: e.linkTo || null, ref: null,
         textPos: e.textPos || null, groupId: null,
-        name: e.name, states: (e.states || []).slice(),
+        name: e.name, states: (e.states || []).slice(), constraint: e.constraint || "flexible",
       });
     });
   }
@@ -1047,7 +1053,7 @@ function addElement(type, x, y) {
     color: d.color || $("#fillColor").value,
     opacity: parseFloat($("#opacity").value),
     linkTo: null, ref: null, groupId: null,
-    name: newName(activePage(), type), states: [],
+    name: newName(activePage(), type), states: [], constraint: "flexible",
   };
   // structural elements snap into place via the type's place() hook
   // 结构性元素通过类型的 place() 钩子自动吸附
@@ -1079,7 +1085,7 @@ function applyTemplate(t) {
     const d = TYPES[e.type];
     p.elements.push(Object.assign({
       id: nextId("e"), w: d.w, h: d.h, text: d.text || "", note: "", textPos: null,
-      color: d.color || "#ffffff", opacity: 1, linkTo: null, ref: null, groupId: null, states: [],
+      color: d.color || "#ffffff", opacity: 1, linkTo: null, ref: null, groupId: null, states: [], constraint: "flexible",
     }, e));
   });
   ensureNames(p);
@@ -1463,6 +1469,7 @@ $("#fileInput").addEventListener("change", (e) => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
+      if (data.format === "ui_prompted-agent") { toast("This is an AI export, not a project file"); return; }
       if (!data.pages || !Array.isArray(data.pages)) throw new Error("invalid");
       project = data; migrate();
       if (!project.activePageId) project.activePageId = project.pages[0].id;
@@ -1485,7 +1492,7 @@ function download(blob, filename) {
 // Markdown <-> model / Markdown 与模型互转
 // ====================================================================
 function pageNameById(id) { const p = project.pages.find(x => x.id === id); return p ? p.name : "?"; }
-function esc(s) { return String(s == null ? "" : s).replace(/"/g, "&quot;"); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function r(n) { return Math.round(n); }
 
 // one element's XML line(s) with the given indent / 单个元素的 XML 行
@@ -1506,6 +1513,7 @@ function emitEl(el, ind) {
     if (el.states && el.states.length) attrs.push(`states="${el.states.join(",")}"`);
     if (el.linkTo) attrs.push(`link="${esc(pageNameById(el.linkTo))}"`);
   }
+  if (el.constraint === "fixed") attrs.push(`constraint="fixed"`);
   s += `${ind}<${el.type} ${attrs.join(" ")}/>\n`;
   return s;
 }
@@ -1518,6 +1526,10 @@ function buildMarkdown() {
   const home = project.pages.find(p => p.isHome);
   md += `> Target: ${target}\n`;
   md += `> Entry point (first screen shown on app launch): ${home ? "`" + home.name + "`" : "—"}\n`;
+  md += "> Coordinates are approximate references, not exact values; adapt the layout to real screen sizes\n";
+  if (project.pages.some(p => p.elements.some(e => e.constraint === "fixed"))) {
+    md += "> `constraint=\"fixed\"`: follow content, order and relative position as drawn; everything else is free to improve\n";
+  }
   if (project.pages.some(p => p.elements.some(e => e.states && e.states.length))) {
     md += "> `states`: UI states to implement for that element in addition to its default look\n";
   }
@@ -1609,6 +1621,7 @@ function parseMarkdown(md) {
 }
 
 function parseScreen(xml, page, id, linkFix, refFix) {
+  xml = xml.replace(/&(?!(?:#\d+|#x[\da-f]+|amp|lt|gt|quot|apos);)/gi, "&amp;");   // tolerate a bare & (hand-written or older exports)
   const doc = new DOMParser().parseFromString("<root>" + xml + "</root>", "application/xml");
   if (doc.querySelector("parsererror")) throw new Error("XML parse error in " + page.name);
   const screen = doc.querySelector("screen") || doc.documentElement;
@@ -1629,6 +1642,7 @@ function parseScreen(xml, page, id, linkFix, refFix) {
       opacity: node.getAttribute("opacity") != null ? parseFloat(node.getAttribute("opacity")) : 1,
       linkTo: null, ref: null, groupId: groupId || null,
       name: node.getAttribute("name") || "",     // blanks and duplicates are fixed by migrate()
+      constraint: node.getAttribute("constraint") || "flexible",
       states: (node.getAttribute("states") || "").split(",").map(v => v.trim()),
     };
     const lk = node.getAttribute("link"); if (lk) linkFix.push({ el, name: lk });

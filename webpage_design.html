@@ -24,6 +24,7 @@
     <button class="tool" data-act="template" title="Start from a page template">▤ Template</button>
     <button class="tool" data-act="import">Import</button>
     <button class="tool" data-act="export">Export</button>
+    <button class="tool" data-act="agent" title="Hand this design to an AI agent">🤖 For AI</button>
     <button class="tool" id="importHtmlBtn" title="Import an existing website (HTML/CSS) as sketch elements">⇪ Import HTML</button>
     <button class="tool" data-act="clear" title="Clear everything (all pages)">🗑 Clear</button>
   </div>
@@ -145,6 +146,7 @@ window.APP_CONFIG = {
     { label: "Tablet 768×1024",   w: 768,  h: 1024 },
     { label: "Mobile 390×844",    w: 390,  h: 844 },
   ],
+  agentFilename: "web-ui-for-ai.zip",
   mdFilename: "web-ui.md",
   jsonFilename: "ui_prompted-web-project.json",
   notePlaceholder: "e.g. primary CTA, submits the signup form on click…",
@@ -397,6 +399,7 @@ window.APP_CONFIG = {
 };
 </script>
 <script src="sketcher.js"></script>
+<script src="agent_export.js"></script>
 <script src="html_import.js"></script>
 <script>
 "use strict";

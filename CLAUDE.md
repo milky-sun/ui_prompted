@@ -61,6 +61,13 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 - **产品定位 scope（Issue #1，2026-12-22）**: 面向"由 agent 实现的 UI"；品牌视觉/像素级设计稿不做。功能取舍只看是否缩短原型→实现的距离。写在 README 的 Scope。
 - **语义名 name（Issue #2）**: 每个元素有**页内唯一**的 `name`（自动 `type-n`，可改）。`cleanName()` 去掉 `<>&"'` 和反引号、空白转 `-`；`uniqueName()` 冲突时加序号；`ensureNames(page)` 在 `migrate()` 里补全旧数据并去重（先出现者保留）。新增元素的途径（复制/拍平/模板/HTML 导入）都要保证唯一。
 - **状态 states（Issue #2）**: 元素属性而非独立元素（避免画布膨胀）。`states[]` = 除默认外**需要实现**的状态（`STATES`: empty/loading/error/disabled），不是"当前显示的状态"。画布右下角画紫色徽标，导出 `states="loading,error"`。
+- **约束 constraint（Issue #3）**: `fixed` | `flexible`（默认）。Markdown 只在 fixed 时写属性；JSON 总是写。
+- **AI 导出 agent export（Issue #3）**: `agent_export.js`（两页共用，在 sketcher.js 之后加载）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；今后 MCP 复用同一格式。
+  - 与项目 JSON（无损正本）不同，不能 Import。层级由 `agentTree()` 推断：编组 = 节点，其余归属"完全包含且先绘制的最小容器"（`CONTAINER_TYPES`）。
+  - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
+  - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
+  - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。
+- **XML 转义**: `esc()` 转义 `& < > "`；解析时容忍裸 `&`（旧导出/手写）。
 - **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
 - **页面模板 templates**: `APP_CONFIG.templates[]` = `{label,name,build(W,H)→元素数组}`，坐标按画布尺寸算。`applyTemplate()`：空页填入，否则新建页。
 - **新元素准入**: agent 实现时高频出现，且用语言描述容易产生歧义。
@@ -89,7 +96,7 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 ## 数据结构 / Data model
 ```
 project = { pages:[ { id, name, isHome, canvasW, canvasH,
-  elements:[ {id,type,name,states[],x,y,w,h,text,textPos,note,color,opacity,linkTo,ref,groupId} ],
+  elements:[ {id,type,name,states[],constraint,x,y,w,h,text,textPos,note,color,opacity,linkTo,ref,groupId} ],
   memos:[ {id,x,y,w,h,text} ] } ], activePageId, seq }
 ```
 - 元素类型 element types（按页配置，见各页 `APP_CONFIG.types`；include 引擎内置）:
@@ -108,6 +115,8 @@ project = { pages:[ { id, name, isHome, canvasW, canvasH,
   - web: `ui_prompted-web-project-v1` / `ui_prompted-web-prefs-v1`（无 legacy）
 
 ## 待办 / TODO（候选）
+- [ ] MCP 只读三件套 get_tree / get_screenshot / get_annotations（Issue #3，复用 agent export 格式）
+- [ ] README 示例流程 2–3 个（Issue #1）
 - [ ] 入口页 index.html 完善（目前是简陋两卡片，用户预告后续会改）
 - [ ] Import HTML 实战调优（真实网站的映射规则阈值、警告面板化而非只进 console）
 - [ ] 直接输出可粘贴的项目快照（HTML 内嵌）

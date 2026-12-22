@@ -29,8 +29,8 @@ open index.html
 - **📱 Mobile Design** (`mobile_design.html`) — 手机端界面（Android / iOS），Material 风通用控件。
 - **🖥️ Webpage Design** (`webpage_design.html`) — 网页端界面，HTML 基本元素词汇（heading/input/navbar/footer/table…），并支持**导入现有网站**。
 
-文件构成 / Files: 共享引擎 `sketcher.js` + `sketcher.css`，各页只带自己的配置（`APP_CONFIG`）；`html_import.js` 仅网页端加载。全部本地文件，零依赖、离线可用。
-Shared engine `sketcher.js` + `sketcher.css`; each page carries only its own `APP_CONFIG`. All local files, zero dependencies, works offline.
+文件构成 / Files: 共享引擎 `sketcher.js` + `sketcher.css`，AI 导出 `agent_export.js`，各页只带自己的配置（`APP_CONFIG`）；`html_import.js` 仅网页端加载。全部本地文件，零依赖、离线可用。
+Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js`; each page carries only its own `APP_CONFIG`. All local files, zero dependencies, works offline.
 
 ## 功能 / Features
 
@@ -53,6 +53,10 @@ Shared engine `sketcher.js` + `sketcher.css`; each page carries only its own `AP
   Every element has a name that is unique within its page (generated, editable), exported as `name` so the AI can refer to it.
 - **状态 States**: 勾选元素除默认外还要实现的状态（empty / loading / error / disabled），导出为 `states`。
   Tick the states an element needs besides its default look; exported as `states`.
+- **📌 约束 Constraint**: 每个元素分两档：`fixed`（内容、顺序、相对位置必须照做）与 `flexible`（agent 可优化，默认）。
+  Two levels per element: `fixed` (follow content, order and relative position) or `flexible` (free to improve; default).
+- **🤖 交给 AI For AI**: 下载打包（`ui.json` + 每页截图），或复制 JSON / 当前页截图。
+  Download a package (`ui.json` + screenshots of every page), or copy the JSON / a screenshot of the current page.
 - **📝 元素注释 Element note**: 每个元素可写说明，导出为该元素上方的 XML 注释行（AI 易读）。
   Per-element description, exported as an XML comment line above the element.
 - **💭 Vibe Memo**: 给 AI 的自由描述，存在独立 SVG 图层，可折叠。
@@ -91,6 +95,7 @@ Markdown container + XML-flavored UI structure:
 
 > Target: Android
 > Entry point (first screen shown on app launch): `Home`
+> Coordinates are approximate references, not exact values; adapt the layout to real screen sizes
 > `states`: UI states to implement for that element in addition to its default look
 
 ## Home (entry point)
@@ -107,6 +112,25 @@ Markdown container + XML-flavored UI structure:
 
 ### 🔗 Links
 - **button** `login-button` "Login" → **Dashboard**
+```
+
+### 给 agent 的打包 / Package for AI agents
+
+`🤖 For AI` → `Download package` 得到一个 zip / gives you a zip:
+
+```
+ui.json                     结构树（真源）/ structure tree, the source of truth
+screens/<page>.png          观感参考 / look reference
+screens/<page>.labeled.png  标出元素 id，与 ui.json 的 id 对应 / element ids, matching ui.json
+```
+
+`ui.json` 带 `format` 与 `version`，并在 `guide` 里说明各字段含义。它不是项目文件，不能用 Import 读回；备份请用 Export。
+`ui.json` carries `format` and `version`, and explains its fields under `guide`. It is not a project file and cannot be imported back; use Export for backups.
+
+```json
+{ "id": "e5", "name": "login-button", "type": "button", "constraint": "fixed",
+  "text": "Login", "intent": "Primary action", "states": ["loading", "disabled"],
+  "linkTo": "Dashboard", "box": { "x": 40, "y": 600, "w": 280, "h": 46 } }
 ```
 
 ## License
