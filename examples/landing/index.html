@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekboard (sample)</title>
+<style>
+  :root { --ink: #1d2330; --muted: #5d6675; --accent: #1f5fd1; --line: #e4e8ef; --tint: #eef2f8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); background: #fff; min-height: 100vh; display: flex; flex-direction: column; }
+  .wrap { width: min(1126px, 100% - 40px); margin-inline: auto; }
+  nav .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; min-height: 64px; }
+  nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  .brand { font-weight: 700; color: var(--ink); }
+  .hero { background: var(--tint); text-align: center; padding: clamp(56px, 9vw, 104px) 20px; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.12; letter-spacing: -.02em; margin: 0 0 14px; text-wrap: balance; }
+  .hero p { color: var(--muted); font-size: 18px; margin: 0 0 30px; }
+  .cta { font: inherit; font-weight: 600; min-width: 176px; padding: 13px 28px; color: #fff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+  .cta:hover { background: #194fae; }
+  .cta[aria-busy=true] { opacity: .75; cursor: progress; }
+  :focus-visible { outline: 3px solid #8db4f5; outline-offset: 3px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; padding: 72px 0; }
+  .features article { border: 1px solid var(--line); border-radius: 10px; padding: 26px; }
+  h2 { font-size: 19px; margin: 0 0 6px; }
+  .features p, .faq p { margin: 0; color: var(--muted); }
+  footer { margin-top: auto; background: #2b2f3a; color: #c4c9d2; text-align: center; padding: 34px 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+<!-- data-name = element name in export/ui.json -->
+<nav data-name="main-nav"><div class="wrap">
+  <a class="brand" href="#">Weekboard</a>
+  <ul><li><a href="#features">Features</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul>
+</div></nav>
+<header class="hero" data-name="hero">
+  <h1>Plan the week in five minutes</h1>
+  <p>A shared task board for small teams.</p>
+  <button class="cta" data-name="primary-cta">Start free</button>
+</header>
+<main class="wrap features" id="features">
+  <article data-name="feature-1"><h2>Shared board</h2><p>One board per team, no setup.</p></article>
+  <article data-name="feature-2"><h2>Weekly view</h2><p>See the whole week at a glance.</p></article>
+  <article data-name="feature-3"><h2>Gentle reminders</h2><p>One summary mail a day, not one per task.</p></article>
+</main>
+<footer data-name="site-footer">© 2026 Weekboard (sample)</footer>
+<script>
+  // state from the sketch: loading. Preview it with ?state=loading
+  const cta = document.querySelector(".cta");
+  function busy(on) { cta.setAttribute("aria-busy", on); cta.disabled = on; cta.textContent = on ? "Starting…" : "Start free"; }
+  cta.onclick = () => { busy(true); setTimeout(() => busy(false), 1500); };
+  if (new URLSearchParams(location.search).get("state") === "loading") busy(true);
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+{
+  "format": "ui_prompted-agent",
+  "version": 1,
+  "guide": {
+    "source": "This tree is the source of truth. Screenshots only show the intended look.",
+    "box": "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
+    "constraint": {
+      "fixed": "Must follow: content, order and relative position as drawn.",
+      "flexible": "Free to improve."
+    },
+    "style": "No color means none was chosen; see the screenshot for the default look.",
+    "states": "UI states to implement in addition to the default look.",
+    "intent": "Why the element is there or how it should behave.",
+    "ids": "id is shared with the labeled screenshots. name is unique within a page.",
+    "children": "Nesting comes from groups and from which element visually contains which."
+  },
+  "target": "Web",
+  "entryPage": "Landing",
+  "pages": [
+    {
+      "id": "p1",
+      "name": "Landing",
+      "canvas": {
+        "w": 1280,
+        "h": 800
+      },
+      "screenshots": {
+        "clean": "screens/landing.png",
+        "labeled": "screens/landing.labeled.png"
+      },
+      "memos": [
+        {
+          "id": "m9",
+          "x": 980,
+          "y": 600,
+          "text": "Calm and trustworthy. Lots of white space, one accent color."
+        }
+      ],
+      "elements": [
+        {
+          "id": "e2",
+          "name": "main-nav",
+          "type": "navbar",
+          "constraint": "flexible",
+          "text": "Features,Pricing,FAQ",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 1280,
+            "h": 64
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e3",
+          "name": "hero",
+          "type": "header",
+          "constraint": "flexible",
+          "text": "Plan the week in five minutes",
+          "intent": "States the main value in one sentence. Sub copy: \"A shared task board for small teams.\"",
+          "box": {
+            "x": 0,
+            "y": 64,
+            "w": 1280,
+            "h": 260
+          },
+          "style": {
+            "opacity": 1
+          },
+          "children": [
+            {
+              "id": "e4",
+              "name": "primary-cta",
+              "type": "button",
+              "constraint": "fixed",
+              "text": "Start free",
+              "intent": "Primary action; must stand out most on this page",
+              "states": [
+                "loading"
+              ],
+              "box": {
+                "x": 560,
+                "y": 250,
+                "w": 160,
+                "h": 44
+              },
+              "style": {
+                "opacity": 1,
+                "color": "#5b9dff"
+              }
+            }
+          ]
+        },
+        {
+          "id": "e5",
+          "name": "feature-1",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Shared board",
+          "intent": "One board per team, no setup",
+          "box": {
+            "x": 77,
+            "y": 364,
+            "w": 359,
+            "h": 200
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e6",
+          "name": "feature-2",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Weekly view",
+          "intent": "See the whole week at a glance",
+          "box": {
+            "x": 460,
+            "y": 364,
+            "w": 359,
+            "h": 200
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e7",
+          "name": "feature-3",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Gentle reminders",
+          "intent": "One summary mail a day, not one per task",
+          "box": {
+            "x": 844,
+            "y": 364,
+            "w": 359,
+            "h": 200
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e8",
+          "name": "site-footer",
+          "type": "footer",
+          "constraint": "flexible",
+          "text": "© 2026 Weekboard (sample)",
+          "box": {
+            "x": 0,
+            "y": 700,
+            "w": 1280,
+            "h": 100
+          },
+          "style": {
+            "opacity": 1
+          }
+        }
+      ]
+    }
+  ]
+}

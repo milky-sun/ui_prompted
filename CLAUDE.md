@@ -67,6 +67,9 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
   - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
   - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。
+  - `style.color` 为白色（=未指定）时不写出（Markdown 同）：部分类型会画自己的默认色（如深色 footer），写白色会与截图矛盾。浮层（`FLOATING_TYPES`）不因重叠归为子元素。
+- **MCP（Issue #3）**: `mcp_server.mjs`，stdio、零依赖、只读，三个工具 get_tree/get_screenshot/get_annotations。读取 "For AI" 的 zip/文件夹，每次调用重新读取。浏览器内的改动要重新导出才可见（file:// 页面无法直接供数）。stdout 只能输出协议消息。升 `AGENT_VERSION` 时同步 `VERSION`。
+- **示例 examples（Issue #1）**: `examples/<name>/` = sketch.json + export/ + index.html（agent 实现）+ result.png。改导出格式后要重新生成 export/。
 - **XML 转义**: `esc()` 转义 `& < > "`；解析时容忍裸 `&`（旧导出/手写）。
 - **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
 - **页面模板 templates**: `APP_CONFIG.templates[]` = `{label,name,build(W,H)→元素数组}`，坐标按画布尺寸算。`applyTemplate()`：空页填入，否则新建页。
@@ -115,8 +118,7 @@ project = { pages:[ { id, name, isHome, canvasW, canvasH,
   - web: `ui_prompted-web-project-v1` / `ui_prompted-web-prefs-v1`（无 legacy）
 
 ## 待办 / TODO（候选）
-- [ ] MCP 只读三件套 get_tree / get_screenshot / get_annotations（Issue #3，复用 agent export 格式）
-- [ ] README 示例流程 2–3 个（Issue #1）
+- [ ] MCP 增量修改（Issue #3 后置项；目前只读）
 - [ ] 入口页 index.html 完善（目前是简陋两卡片，用户预告后续会改）
 - [ ] Import HTML 实战调优（真实网站的映射规则阈值、警告面板化而非只进 console）
 - [ ] 直接输出可粘贴的项目快照（HTML 内嵌）

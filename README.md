@@ -17,6 +17,9 @@ Turn "I want it like this" from words into structure, and hand it to an AI agent
 功能取舍只看一点：是否缩短从原型到实现的距离。不做通用绘图功能。
 Features are judged by one question: does it shorten the way from sketch to implementation? General drawing features are out of scope.
 
+完整流程（原型 → agent → 实现）见 [examples/](examples/)：落地页、dashboard、登录。
+See [examples/](examples/) for complete workflows (sketch → agent → implementation): landing page, dashboard, login.
+
 ## 用法 / Usage
 
 直接在浏览器中打开 `index.html`，选择设计类型。无需安装、无需构建。
@@ -132,6 +135,25 @@ screens/<page>.labeled.png  标出元素 id，与 ui.json 的 id 对应 / elemen
   "text": "Login", "intent": "Primary action", "states": ["loading", "disabled"],
   "linkTo": "Dashboard", "box": { "x": 40, "y": 600, "w": 280, "h": 46 } }
 ```
+
+### MCP 服务器（可选）/ MCP server (optional)
+
+`mcp_server.mjs` 让 agent 直接读取下载的包。只读、零依赖，需要 Node.js 18+。画图本身不需要它。
+`mcp_server.mjs` lets an agent read the downloaded package directly. Read-only, zero dependencies, needs Node.js 18+. The sketch tool itself does not need it.
+
+```sh
+# Claude Code（在仓库目录下执行 / run in this repo's folder）
+claude mcp add ui_prompted -- node "$PWD/mcp_server.mjs" ~/Downloads
+```
+
+参数可以是 zip、解压后的文件夹，或存放下载文件的文件夹（自动取最新的 `*-ui-for-ai*.zip`）。每次调用都重新读取：改完画面后重新 `Download package` 即可，无需重启。
+The argument is a zip, an extracted folder, or a folder of downloads (the newest `*-ui-for-ai*.zip` is used). It is re-read on every call: after changing the design, just `Download package` again; no restart needed.
+
+| 工具 / Tool | 返回 / Returns |
+|---|---|
+| `get_tree` | 结构树 / structure tree |
+| `get_screenshot` | 页面 PNG，`labeled` 标出元素 id / page PNG, `labeled` shows element ids |
+| `get_annotations` | 意图、状态、fixed 约束、链接、备忘 / intent, states, fixed constraints, links, memos |
 
 ## License
 

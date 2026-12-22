@@ -1,0 +1,173 @@
+{
+  "format": "ui_prompted-agent",
+  "version": 1,
+  "guide": {
+    "source": "This tree is the source of truth. Screenshots only show the intended look.",
+    "box": "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
+    "constraint": {
+      "fixed": "Must follow: content, order and relative position as drawn.",
+      "flexible": "Free to improve."
+    },
+    "style": "No color means none was chosen; see the screenshot for the default look.",
+    "states": "UI states to implement in addition to the default look.",
+    "intent": "Why the element is there or how it should behave.",
+    "ids": "id is shared with the labeled screenshots. name is unique within a page.",
+    "children": "Nesting comes from groups and from which element visually contains which."
+  },
+  "target": "Web",
+  "entryPage": "Dashboard",
+  "pages": [
+    {
+      "id": "p1",
+      "name": "Dashboard",
+      "canvas": {
+        "w": 1280,
+        "h": 800
+      },
+      "screenshots": {
+        "clean": "screens/dashboard.png",
+        "labeled": "screens/dashboard.labeled.png"
+      },
+      "elements": [
+        {
+          "id": "e2",
+          "name": "side-menu",
+          "type": "sidebar",
+          "constraint": "flexible",
+          "text": "Overview,Orders,Settings",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 220,
+            "h": 800
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e3",
+          "name": "page-title",
+          "type": "heading",
+          "constraint": "flexible",
+          "text": "Orders overview",
+          "box": {
+            "x": 244,
+            "y": 20,
+            "w": 1012,
+            "h": 40
+          },
+          "style": {
+            "opacity": 1,
+            "color": "#1d2330"
+          }
+        },
+        {
+          "id": "e4",
+          "name": "kpi-1",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Orders today",
+          "states": [
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 244,
+            "y": 76,
+            "w": 321,
+            "h": 110
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e5",
+          "name": "kpi-2",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Revenue today",
+          "states": [
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 589,
+            "y": 76,
+            "w": 321,
+            "h": 110
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e6",
+          "name": "kpi-3",
+          "type": "card",
+          "constraint": "flexible",
+          "text": "Late orders",
+          "intent": "Show in a warning color when greater than 0",
+          "states": [
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 935,
+            "y": 76,
+            "w": 321,
+            "h": 110
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e7",
+          "name": "main-chart",
+          "type": "section",
+          "constraint": "flexible",
+          "text": "Orders per day",
+          "intent": "Bar chart, last 7 days",
+          "states": [
+            "empty",
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 244,
+            "y": 210,
+            "w": 1012,
+            "h": 230
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e8",
+          "name": "recent-items",
+          "type": "table",
+          "constraint": "fixed",
+          "text": "Order,Customer,Status,Updated",
+          "intent": "Newest first. Keep these four columns in this order",
+          "states": [
+            "empty",
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 244,
+            "y": 464,
+            "w": 1012,
+            "h": 312
+          },
+          "style": {
+            "opacity": 1
+          }
+        }
+      ]
+    }
+  ]
+}

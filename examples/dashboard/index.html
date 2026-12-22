@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders overview (sample)</title>
+<style>
+  :root { --ink: #1d2330; --muted: #667080; --line: #e2e6ec; --accent: #2f6bd8; --warn: #b45309; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #fafbfc; display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+  aside { background: #f3f5f8; border-right: 1px solid var(--line); padding: 20px 12px; }
+  aside a { display: block; padding: 9px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+  aside a[aria-current] { background: #fff; color: var(--ink); font-weight: 600; }
+  main { padding: 24px; display: grid; gap: 24px; align-content: start; }
+  h1 { font-size: 26px; margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
+  .kpi { min-height: 110px; }
+  .value { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .value.warn { color: var(--warn); }
+  .body { min-height: 180px; display: grid; }
+  .chart { display: flex; align-items: flex-end; gap: 12px; height: 180px; padding-top: 12px; }
+  .chart div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 12px; color: var(--muted); }
+  .chart i { width: 100%; max-width: 64px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; align-self: start; margin-top: 8px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 13px; color: var(--muted); }
+  .msg { place-self: center; text-align: center; color: var(--muted); }
+  .msg.error { color: var(--bad); }
+  .kpi .msg { justify-self: start; text-align: left; margin-top: 10px; }
+  button { font: inherit; padding: 5px 12px; margin-left: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .skel { background: #e9edf2; border-radius: 6px; animation: pulse 1.2s ease-in-out infinite alternate; }
+  .kpi .skel { height: 34px; width: 60%; margin-top: 12px; } .body .skel { margin-top: 12px; }
+  @keyframes pulse { to { opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+  @media (max-width: 720px) { body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } aside { display: flex; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<!-- data-name = element name in export/ui.json. Preview states with ?state=loading | error | empty -->
+<aside data-name="side-menu"><a href="#" aria-current="page">Overview</a><a href="#">Orders</a><a href="#">Settings</a></aside>
+<main>
+  <h1 data-name="page-title">Orders overview</h1>
+  <div class="kpis">
+    <section class="panel kpi" data-name="kpi-1"><h2>Orders today</h2><div class="slot"></div></section>
+    <section class="panel kpi" data-name="kpi-2"><h2>Revenue today</h2><div class="slot"></div></section>
+    <section class="panel kpi" data-name="kpi-3"><h2>Late orders</h2><div class="slot"></div></section>
+  </div>
+  <section class="panel" data-name="main-chart"><h2>Orders per day</h2><div class="body slot"></div></section>
+  <section class="panel" data-name="recent-items"><h2>Recent orders</h2><div class="body slot scroll"></div></section>
+</main>
+<script>
+  // sample data
+  const DATA = {
+    kpis: { "kpi-1": "42", "kpi-2": "$3,180", "kpi-3": "3" },
+    days: [["Mon", 31], ["Tue", 38], ["Wed", 27], ["Thu", 45], ["Fri", 52], ["Sat", 18], ["Sun", 42]],
+    orders: [["#1042", "Sample Store A", "Packed", "10:42"], ["#1041", "Sample Store B", "Late", "10:15"], ["#1040", "Sample Store C", "Shipped", "09:58"], ["#1039", "Sample Store A", "Shipped", "09:31"]],   // newest first
+  };
+  const slot = name => document.querySelector(`[data-name="${name}"] .slot`);
+  const row = (tag, cells) => `<tr>${cells.map(c => `<${tag}>${c}</${tag}>`).join("")}</tr>`;
+  function render(state) {
+    const failed = '<div class="msg error" role="alert">Could not load. <button data-retry>Retry</button></div>', skel = '<div class="skel"></div>';
+    Object.entries(DATA.kpis).forEach(([name, v]) => {
+      const value = state === "empty" ? (name === "kpi-2" ? "$0" : "0") : v;
+      const warn = name === "kpi-3" && Number(value) > 0 ? " warn" : "";
+      slot(name).innerHTML = state === "loading" ? skel : state === "error" ? failed : `<div class="value${warn}">${value}</div>`;
+    });
+    const max = Math.max(...DATA.days.map(d => d[1]));
+    slot("main-chart").innerHTML = state === "loading" ? skel : state === "error" ? failed : state === "empty" ? '<div class="msg">No orders in the last 7 days</div>'
+      : `<div class="chart">${DATA.days.map(([d, n]) => `<div>${n}<i style="height:${n / max * 75}%"></i>${d}</div>`).join("")}</div>`;
+    slot("recent-items").innerHTML = state === "loading" ? skel : state === "error" ? failed : state === "empty" ? '<div class="msg">No orders yet</div>'
+      : `<table><thead>${row("th", ["Order", "Customer", "Status", "Updated"])}</thead><tbody>${DATA.orders.map(o => row("td", o)).join("")}</tbody></table>`;
+    document.querySelectorAll("[data-retry]").forEach(b => b.onclick = () => { render("loading"); setTimeout(render, 800); });
+  }
+  render(new URLSearchParams(location.search).get("state"));
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks (sample)</title>
+<style>
+  :root { --ink: #1d2330; --muted: #667080; --line: #cfd5de; --accent: #1f5fd1; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #fafafa; }
+  .screen { max-width: 480px; min-height: 100dvh; margin: auto; display: flex; flex-direction: column; background: #fff; }
+  #login { padding: 16dvh 32px 32px; }
+  .logo { width: 72px; height: 72px; margin: 0 auto 24px; border-radius: 18px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 34px; }
+  h1 { font-size: 22px; text-align: center; margin: 0 0 24px; }
+  label { display: block; font-size: 14px; margin-bottom: 14px; }
+  input { font: inherit; width: 100%; height: 48px; margin-top: 4px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; }
+  input[aria-invalid=true] { border-color: var(--bad); }
+  .err { display: block; min-height: 20px; font-size: 13px; color: var(--bad); }
+  .primary { font: inherit; font-weight: 600; width: 100%; height: 48px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; cursor: pointer; }
+  .primary:disabled { background: #d5dae2; color: #5d6675; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid #8db4f5; outline-offset: 2px; }
+  header { background: var(--accent); color: #fff; font-weight: 600; font-size: 18px; padding: 15px 16px; }
+  .search { padding: 12px 16px; }
+  #list { flex: 1; margin: 0; padding: 0 16px 80px; list-style: none; }
+  #list li { padding: 13px 4px; border-bottom: 1px solid #e6e9ee; }
+  #list .msg { border: 0; text-align: center; color: var(--muted); padding-top: 64px; }
+  #list .msg button { font: inherit; }
+  #list .skel { height: 22px; margin: 14px 0; padding: 0; border: 0; border-radius: 6px; background: #e9edf2; }
+  .fab { position: sticky; bottom: 76px; align-self: flex-end; margin: -56px 16px 16px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font-size: 26px; }
+  .tabs { position: sticky; bottom: 0; display: flex; background: #fff; border-top: 1px solid #e6e9ee; }
+  .tabs a { flex: 1; text-align: center; padding: 18px 0; font-size: 14px; color: var(--muted); text-decoration: none; }
+  .tabs a[aria-current] { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<!-- data-name = element name in export/ui.json
+     Preview states: ?state=error | loading (login), ?page=home&state=empty | loading | error -->
+<form class="screen" id="login" novalidate>
+  <div class="logo" data-name="app-logo" aria-hidden="true">✓</div>
+  <h1 data-name="welcome-text">Welcome back</h1>
+  <label data-name="email-field">Email<input id="email" type="email" autocomplete="username" aria-describedby="emailErr"><span class="err" id="emailErr"></span></label>
+  <label data-name="password-field">Password<input id="password" type="password" autocomplete="current-password" aria-describedby="passwordErr"><span class="err" id="passwordErr"></span></label>
+  <button class="primary" data-name="login-button" disabled>Log in</button>
+</form>
+<div class="screen" id="home" hidden>
+  <header data-name="top-bar">Tasks</header>
+  <div class="search" data-name="search-field"><input id="search" type="search" placeholder="Search tasks" aria-label="Search tasks"></div>
+  <ul id="list" data-name="item-list"></ul>
+  <button class="fab" data-name="add-button" aria-label="Add task">＋</button>
+  <nav class="tabs" data-name="bottom-nav"><a href="#" aria-current="page">Home</a><a href="#">Search</a><a href="#">Profile</a></nav>
+</div>
+<script>
+  // Sample only: nothing is sent or stored, any valid-looking input is accepted.
+  const $ = id => document.getElementById(id), btn = document.querySelector(".primary");
+  const TASKS = ["Review the sketch", "Write release notes", "Reply to feedback", "Plan next week"];
+  const filled = () => $("email").value.trim() !== "" && $("password").value !== "";
+  function setError(id, text) { $(id).setAttribute("aria-invalid", !!text); $(id + "Err").textContent = text; }
+  function validate() {
+    const mail = /^\S+@\S+\.\S+$/.test($("email").value.trim()), pass = $("password").value !== "";
+    setError("email", mail ? "" : "Enter a valid email address"); setError("password", pass ? "" : "Enter your password");
+    return mail && pass;
+  }
+  function busy(on) { btn.disabled = on || !filled(); btn.setAttribute("aria-busy", on); btn.textContent = on ? "Logging in…" : "Log in"; }
+  ["email", "password"].forEach(id => {
+    $(id).oninput = () => { setError(id, ""); btn.disabled = !filled(); };
+    $(id).onblur = () => { if ($(id).value === "") setError(id, id === "email" ? "Enter a valid email address" : "Enter your password"); };
+  });
+  $("login").onsubmit = e => { e.preventDefault(); if (!filled() || !validate()) return; busy(true); setTimeout(() => { busy(false); showHome(); }, 900); };
+  function showHome(state) { $("login").hidden = true; $("home").hidden = false; renderList(state); }
+  function renderList(state) {
+    const list = $("list"), q = $("search").value.trim().toLowerCase(), items = TASKS.filter(t => t.toLowerCase().includes(q));
+    if (state === "loading") list.innerHTML = '<li class="skel"></li>'.repeat(4);
+    else if (state === "error") { list.innerHTML = '<li class="msg" role="alert">Could not load tasks. <button>Retry</button></li>'; list.querySelector("button").onclick = () => renderList(); }
+    else if (state === "empty") list.innerHTML = '<li class="msg">Nothing to do today</li>';
+    else list.innerHTML = items.length ? items.map(t => `<li>${t}</li>`).join("") : '<li class="msg">No matching tasks</li>';
+  }
+  $("search").oninput = () => renderList();
+  const q = new URLSearchParams(location.search), state = q.get("state");
+  if (q.get("page") === "home") showHome(state);
+  else if (state === "error") validate();
+  else if (state === "loading") busy(true);
+</script>
+</body>
+</html>

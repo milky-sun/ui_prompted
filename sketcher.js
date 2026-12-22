@@ -1507,7 +1507,9 @@ function emitEl(el, ind) {
     attrs = [nm, `ref="${esc(pageNameById(el.ref))}"`, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`];
   } else {
     attrs = [nm, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`,
-             `color="${el.color}"`, `opacity="${el.opacity != null ? el.opacity : 1}"`];
+             `opacity="${el.opacity != null ? el.opacity : 1}"`];
+    // white = never set; omitted so it does not contradict a type's default look / 白色=未指定，不写出
+    if (el.color && el.color.toLowerCase() !== "#ffffff") attrs.splice(5, 0, `color="${el.color}"`);
     if (el.text) attrs.push(`text="${esc(el.text)}"`);
     if (el.textPos) attrs.push(`textpos="${el.textPos}"`);
     if (el.states && el.states.length) attrs.push(`states="${el.states.join(",")}"`);

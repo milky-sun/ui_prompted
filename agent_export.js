@@ -11,6 +11,8 @@ const AGENT_VERSION = 1;          // bump on breaking changes / 不兼容变更�
 
 // types that can hold other elements / 可作为容器的类型
 const CONTAINER_TYPES = new Set(["rect", "card", "section", "header", "footer", "navbar", "sidebar", "topbar", "bottombar", "dialog", "sheet", "list"]);
+// float above the page: never a child of what they happen to overlap / 浮层：不因重叠而成为子元素
+const FLOATING_TYPES = new Set(["fab", "toast", "dialog", "sheet"]);
 
 // ---- structure tree / 结构树 ----
 function agentNode(el) {
@@ -22,7 +24,10 @@ function agentNode(el) {
   if (el.type === "include") n.includes = el.ref ? pageNameById(el.ref) : null;
   n.box = { x: r(el.x), y: r(el.y), w: r(el.w), h: r(el.h) };
   if (el.type !== "include") {
-    n.style = { color: el.color, opacity: el.opacity != null ? el.opacity : 1 };
+    n.style = { opacity: el.opacity != null ? el.opacity : 1 };
+    // white = never set; several types then draw their own default (e.g. a dark footer)
+    // 白色 = 未指定；部分类型会画自己的默认色，写出白色会误导
+    if (el.color && el.color.toLowerCase() !== "#ffffff") n.style.color = el.color;
     if (el.textPos) n.style.textPos = el.textPos;
   }
   return n;
@@ -45,7 +50,7 @@ function agentTree(page) {
     if (parent) (parent.children = parent.children || []).push(node); else roots.push(node);
   };
   els.forEach((e, i) => {
-    if (!e.groupId) { const c = container(e, i, () => true); attach(nodes.get(e), c && nodes.get(c)); return; }
+    if (!e.groupId) { const c = FLOATING_TYPES.has(e.type) ? null : container(e, i, () => true); attach(nodes.get(e), c && nodes.get(c)); return; }
     let g = groups.get(e.groupId);
     if (!g) {
       const ms = els.filter(x => x.groupId === e.groupId);
@@ -81,6 +86,7 @@ function buildAgentExport(files) {
       source: "This tree is the source of truth. Screenshots only show the intended look.",
       box: "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
       constraint: { fixed: "Must follow: content, order and relative position as drawn.", flexible: "Free to improve." },
+      style: "No color means none was chosen; see the screenshot for the default look.",
       states: "UI states to implement in addition to the default look.",
       intent: "Why the element is there or how it should behave.",
       ids: "id is shared with the labeled screenshots. name is unique within a page.",

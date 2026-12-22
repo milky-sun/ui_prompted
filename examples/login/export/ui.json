@@ -1,0 +1,237 @@
+{
+  "format": "ui_prompted-agent",
+  "version": 1,
+  "guide": {
+    "source": "This tree is the source of truth. Screenshots only show the intended look.",
+    "box": "x/y/w/h are approximate references measured on this page's canvas, not exact values. Adapt the layout to real screen sizes.",
+    "constraint": {
+      "fixed": "Must follow: content, order and relative position as drawn.",
+      "flexible": "Free to improve."
+    },
+    "style": "No color means none was chosen; see the screenshot for the default look.",
+    "states": "UI states to implement in addition to the default look.",
+    "intent": "Why the element is there or how it should behave.",
+    "ids": "id is shared with the labeled screenshots. name is unique within a page.",
+    "children": "Nesting comes from groups and from which element visually contains which."
+  },
+  "target": "Android",
+  "entryPage": "Login",
+  "pages": [
+    {
+      "id": "p1",
+      "name": "Login",
+      "canvas": {
+        "w": 360,
+        "h": 720
+      },
+      "screenshots": {
+        "clean": "screens/login.png",
+        "labeled": "screens/login.labeled.png"
+      },
+      "elements": [
+        {
+          "id": "e2",
+          "name": "app-logo",
+          "type": "image",
+          "constraint": "flexible",
+          "text": "Logo",
+          "intent": "Placeholder; any simple mark",
+          "box": {
+            "x": 140,
+            "y": 115,
+            "w": 80,
+            "h": 80
+          },
+          "style": {
+            "opacity": 1,
+            "color": "#eef0f3"
+          }
+        },
+        {
+          "id": "e3",
+          "name": "welcome-text",
+          "type": "text",
+          "constraint": "flexible",
+          "text": "Welcome back",
+          "box": {
+            "x": 32,
+            "y": 219,
+            "w": 296,
+            "h": 32
+          },
+          "style": {
+            "opacity": 1,
+            "color": "#1d2330",
+            "textPos": "mc"
+          }
+        },
+        {
+          "id": "e4",
+          "name": "email-field",
+          "type": "textfield",
+          "constraint": "flexible",
+          "text": "Email",
+          "intent": "Error: \"Enter a valid email address\"",
+          "states": [
+            "error"
+          ],
+          "box": {
+            "x": 32,
+            "y": 279,
+            "w": 296,
+            "h": 48
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e5",
+          "name": "password-field",
+          "type": "textfield",
+          "constraint": "flexible",
+          "text": "Password",
+          "intent": "Error: \"Enter your password\"",
+          "states": [
+            "error"
+          ],
+          "box": {
+            "x": 32,
+            "y": 341,
+            "w": 296,
+            "h": 48
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e6",
+          "name": "login-button",
+          "type": "button",
+          "constraint": "fixed",
+          "text": "Log in",
+          "intent": "Primary action; disabled until both fields are filled. Opens Home on success",
+          "states": [
+            "loading",
+            "disabled"
+          ],
+          "linkTo": "Home",
+          "box": {
+            "x": 32,
+            "y": 413,
+            "w": 296,
+            "h": 48
+          },
+          "style": {
+            "opacity": 1,
+            "color": "#5b9dff"
+          }
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "name": "Home",
+      "canvas": {
+        "w": 360,
+        "h": 720
+      },
+      "screenshots": {
+        "clean": "screens/home.png",
+        "labeled": "screens/home.labeled.png"
+      },
+      "elements": [
+        {
+          "id": "e8",
+          "name": "top-bar",
+          "type": "topbar",
+          "constraint": "flexible",
+          "text": "Tasks",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 360,
+            "h": 56
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e9",
+          "name": "search-field",
+          "type": "textfield",
+          "constraint": "flexible",
+          "text": "Search tasks",
+          "intent": "Filters the list while typing",
+          "box": {
+            "x": 16,
+            "y": 72,
+            "w": 328,
+            "h": 44
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e10",
+          "name": "item-list",
+          "type": "list",
+          "constraint": "flexible",
+          "text": "Task",
+          "intent": "Empty: \"Nothing to do today\"",
+          "states": [
+            "empty",
+            "loading",
+            "error"
+          ],
+          "box": {
+            "x": 16,
+            "y": 132,
+            "w": 328,
+            "h": 512
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e11",
+          "name": "bottom-nav",
+          "type": "bottombar",
+          "constraint": "flexible",
+          "text": "Home,Search,Profile",
+          "box": {
+            "x": 0,
+            "y": 660,
+            "w": 360,
+            "h": 60
+          },
+          "style": {
+            "opacity": 1
+          }
+        },
+        {
+          "id": "e12",
+          "name": "add-button",
+          "type": "fab",
+          "constraint": "flexible",
+          "text": "＋",
+          "intent": "Out of scope for this example; no action",
+          "box": {
+            "x": 288,
+            "y": 588,
+            "w": 56,
+            "h": 56
+          },
+          "style": {
+            "opacity": 1,
+            "color": "#5b9dff"
+          }
+        }
+      ]
+    }
+  ]
+}

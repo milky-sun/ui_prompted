@@ -1,0 +1,167 @@
+{
+  "pages": [
+    {
+      "id": "p1",
+      "name": "Dashboard",
+      "isHome": true,
+      "elements": [
+        {
+          "id": "e2",
+          "w": 220,
+          "h": 800,
+          "text": "Overview,Orders,Settings",
+          "note": "",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [],
+          "constraint": "flexible",
+          "type": "sidebar",
+          "name": "side-menu",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "e3",
+          "w": 1012,
+          "h": 40,
+          "text": "Orders overview",
+          "note": "",
+          "textPos": null,
+          "color": "#1d2330",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [],
+          "constraint": "flexible",
+          "type": "heading",
+          "name": "page-title",
+          "x": 244,
+          "y": 20
+        },
+        {
+          "id": "e4",
+          "w": 321.3333333333333,
+          "h": 110,
+          "text": "Orders today",
+          "note": "",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [
+            "loading",
+            "error"
+          ],
+          "constraint": "flexible",
+          "type": "card",
+          "name": "kpi-1",
+          "x": 244,
+          "y": 76
+        },
+        {
+          "id": "e5",
+          "w": 321.3333333333333,
+          "h": 110,
+          "text": "Revenue today",
+          "note": "",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [
+            "loading",
+            "error"
+          ],
+          "constraint": "flexible",
+          "type": "card",
+          "name": "kpi-2",
+          "x": 589.3333333333333,
+          "y": 76
+        },
+        {
+          "id": "e6",
+          "w": 321.3333333333333,
+          "h": 110,
+          "text": "Late orders",
+          "note": "Show in a warning color when greater than 0",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [
+            "loading",
+            "error"
+          ],
+          "constraint": "flexible",
+          "type": "card",
+          "name": "kpi-3",
+          "x": 934.6666666666666,
+          "y": 76
+        },
+        {
+          "id": "e7",
+          "w": 1012,
+          "h": 230,
+          "text": "Orders per day",
+          "note": "Bar chart, last 7 days",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [
+            "empty",
+            "loading",
+            "error"
+          ],
+          "constraint": "flexible",
+          "type": "section",
+          "name": "main-chart",
+          "x": 244,
+          "y": 210
+        },
+        {
+          "id": "e8",
+          "w": 1012,
+          "h": 312,
+          "text": "Order,Customer,Status,Updated",
+          "note": "Newest first. Keep these four columns in this order",
+          "textPos": null,
+          "color": "#ffffff",
+          "opacity": 1,
+          "linkTo": null,
+          "ref": null,
+          "groupId": null,
+          "states": [
+            "empty",
+            "loading",
+            "error"
+          ],
+          "constraint": "fixed",
+          "type": "table",
+          "name": "recent-items",
+          "x": 244,
+          "y": 464
+        }
+      ],
+      "memos": [],
+      "canvasW": 1280,
+      "canvasH": 800
+    }
+  ],
+  "activePageId": "p1",
+  "seq": 8,
+  "target": "Web"
+}
