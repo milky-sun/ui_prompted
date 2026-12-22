@@ -10,12 +10,10 @@
   - `milky-sun` / `c21uhs016@gmail.com`
   - **必须用 `milky-sun` 账号推送，禁止使用 `gh` CLI**（gh 会用全局/默认登录账号，会推错账号）。
     **Always push as `milky-sun`; the `gh` CLI is FORBIDDEN** (it uses the global/default login → wrong account).
-  - Remote（SSH 别名，确保用对私钥）：`origin = git@github_milky_sun:milky-sun/ui_prompted.git`
-    → 浏览器 / browser: https://github.com/milky-sun/ui_prompted
-    （`~/.ssh/config` 里 `Host github_milky_sun` → `IdentityFile ~/.ssh/github_milky_sun`；切勿改回素 `github.com`，否则会选错鍵。）
-  - 本仓库 `core.sshCommand = ssh -i ~/.ssh/github_milky_sun -o IdentitiesOnly=yes`（双保险固定私钥）。
-    **教训：不要加 `-F /dev/null`** —— 它会忽略 ~/.ssh/config，别名 `github_milky_sun` 就解析不了主机名，push 必败（曾踩坑 2026-06-12）。
-    Repo-local `core.sshCommand` pins the key as a second belt. **Never add `-F /dev/null`** — it skips ~/.ssh/config, the host alias stops resolving, and push fails.
+  - Remote（HTTPS + PAT，2026-12-22 起；取代旧的 SSH 别名方式）：`origin = https://github.com/milky-sun/ui_prompted.git`
+  - PAT: `../.cres/ui-prompt.pat`（文件内容只有 PAT 本身一行，没有 `名前=`）。由本仓库 `.git/config` 的 credential helper 读取，设置方法见 `../.cres/README.md`。
+    **不要把 PAT 写进 URL、命令参数、日志或 commit。**
+    HTTPS + PAT since 2026-12-22 (replaces the SSH alias). The file holds only the raw token; the repo-local credential helper reads it. Never put the token in URLs, arguments, logs, or commits.
 - 项目语言：代码注释可中英；但 **UI 显示一律英文（不出现中文）**。
   Project language: comments may be CN+EN, but **the UI is English-only** (decided 2026-05-30, supersedes the old "CN+EN UI" rule).
 
@@ -60,6 +58,12 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 - **已删除控制注释**: `<!-- [PAGE:] -->`（解析器从不使用）、`<!-- [HOME:] -->`（与 `home="true"` 重复）。`target` 与入口改为**可读平文行**：`> Target: X` 和 `> Entry point (first screen shown on app launch): \`Name\``，解析器从这两行读取（兼容旧的 `[TARGET:]/[HOME:]`）。
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
 - **元素注释 element note**: 每个元素可写 `note`，导出时作为紧邻该元素上方的 XML 注释行 `<!-- … -->`（AI 易读，且与元素强绑定）。区别于画面级的 Vibe Memo。
+- **产品定位 scope（Issue #1，2026-12-22）**: 面向"由 agent 实现的 UI"；品牌视觉/像素级设计稿不做。功能取舍只看是否缩短原型→实现的距离。写在 README 的 Scope。
+- **语义名 name（Issue #2）**: 每个元素有**页内唯一**的 `name`（自动 `type-n`，可改）。`cleanName()` 去掉 `<>&"'` 和反引号、空白转 `-`；`uniqueName()` 冲突时加序号；`ensureNames(page)` 在 `migrate()` 里补全旧数据并去重（先出现者保留）。新增元素的途径（复制/拍平/模板/HTML 导入）都要保证唯一。
+- **状态 states（Issue #2）**: 元素属性而非独立元素（避免画布膨胀）。`states[]` = 除默认外**需要实现**的状态（`STATES`: empty/loading/error/disabled），不是"当前显示的状态"。画布右下角画紫色徽标，导出 `states="loading,error"`。
+- **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
+- **页面模板 templates**: `APP_CONFIG.templates[]` = `{label,name,build(W,H)→元素数组}`，坐标按画布尺寸算。`applyTemplate()`：空页填入，否则新建页。
+- **新元素准入**: agent 实现时高频出现，且用语言描述容易产生歧义。
 - **视图模式 view modes**: `mode = visual | code | preview`，由 `body.mode-*` class 控制可见性；废弃了原 Markdown 弹窗。
 - **Code 视图**: 可编辑的 Markdown+XML，`buildMarkdown()` 生成、`parseMarkdown()` 解析回模型（双向）。"应用 Apply" 显式回写；解析失败则留在 code 模式并 toast 报错。
 - **语法高亮 highlighter**: 自写 `highlightCode()`，透明 textarea 叠在高亮 `<pre>` 上。注释先用 `~~CMT{i}~~` 占位再还原。**注意**：不要用 `\x00`/控制字符当占位符——会让文件变成二进制、破坏 grep（曾踩坑）。
@@ -85,15 +89,15 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 ## 数据结构 / Data model
 ```
 project = { pages:[ { id, name, isHome, canvasW, canvasH,
-  elements:[ {id,type,x,y,w,h,text,textPos,note,color,opacity,linkTo,ref,groupId} ],
+  elements:[ {id,type,name,states[],x,y,w,h,text,textPos,note,color,opacity,linkTo,ref,groupId} ],
   memos:[ {id,x,y,w,h,text} ] } ], activePageId, seq }
 ```
 - 元素类型 element types（按页配置，见各页 `APP_CONFIG.types`；include 引擎内置）:
-  - mobile: `text` | `rect`(Frame) | `image` | `icon` | `button` | `textfield` | `toggle` | `divider` |
-    `card` | `list` | `topbar` | `bottombar` | `fab` | `include`（`ref`=被嵌入页面 id）
+  - mobile: `text` | `rect`(Frame) | `image` | `icon` | `divider` | `button` | `textfield` | `select` | `checkbox` | `radio` | `toggle` |
+    `card` | `list` | `tabs` | `topbar` | `bottombar` | `fab` | `dialog` | `sheet` | `toast` | `include`（`ref`=被嵌入页面 id）
   - web（HTML 词汇）: `heading` | `text` | `link` | `rect` | `image` | `icon` | `divider` |
     `button` | `input` | `textarea` | `select` | `checkbox` | `radio` |
-    `navbar` | `header` | `footer` | `sidebar` | `section` | `card` | `list` | `table` | `video` | `include`
+    `navbar` | `header` | `footer` | `sidebar` | `section` | `tabs` | `card` | `list` | `table` | `video` | `dialog` | `toast` | `include`
 - `project.target`：目标平台（mobile: Android/iOS/...；web: Web/PWA/...），导出为 `> Target: X` 行，仅作为给 AI 的上下文提示。
 - 结构性元素经 `types[type].place()` 自动吸附（mobile: topbar/bottombar/divider/fab；web: navbar/footer/sidebar/divider）。`types[type].color` 可指定前景色（text/icon/fab 等）。
 - Markdown 顶部不再写"实现 Android UI"那两句套话（用户要求去掉）。
