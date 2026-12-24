@@ -1,3 +1,29 @@
 .DS_Store
-*.log
+
+# secrets, and what belongs to one machine; never commit
+.pii-names.ini
+/.secret/
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+!.env.dist
+.claude/settings.local.json
+
+# external code: tools/pii_gate.py does not check it, so it stays out of git. Only the inventory is kept
+/third_party/*
+!/third_party/README.md
+
+# dependencies and build output made by tools
 node_modules/
+__pycache__/
+.venv/
+target/
+.build/
+
+# state of running jobs
+/.unattended/
+
+# this project
+*.log
