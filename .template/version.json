@@ -1,7 +1,7 @@
 {
   "created": "2026-12-25",
   "files": {
-    ".claude/rules/work.md": "29f2fe6b5a1c7003",
+    ".claude/rules/work.md": "b96dad0e99262b90",
     ".claude/settings.json": "e6a5eebc3b429012",
     ".claude/skills/inspect-external/SKILL.md": "87b62bfcfc8715dc",
     ".claude/skills/inspect-external/scripts/find_instructions.py": "b3bc1a5cfae4c9c6",
@@ -16,7 +16,7 @@
     ".claude/skills/tidy-docs/SKILL.md": "f6ebbdcc5bc9771a",
     ".claude/skills/unattended-work/SKILL.md": "847a931ccba25d60",
     ".claude/skills/unattended-work/scripts/unattended.py": "43e49a025cc11bfc",
-    ".gitignore": "47ce28359ea1c206",
+    ".gitignore": "6072ca6cd9b6b4de",
     "AGENTS.md": "5d71fb1709f0137a",
     "CLAUDE.md": "fea69b2a949b230d",
     "docs/README.md": "7e7cedd6ecb277b8",
@@ -24,7 +24,7 @@
     "docs/ledger-format.md": "0a31f86fe5e002b6",
     "docs/review-profile.md": "c95f797dfad91553",
     "docs/tasks-archive.md": "beedc50d77a5fc13",
-    "docs/tasks.md": "36ef3a9ea053a9ec",
+    "docs/tasks.md": "58e90ac5340b9712",
     "memory/MEMORY.md": "11d847a5603ebdae",
     "pending-decision/README.md": "8322475a35401d52",
     "pending-decision/T-000002-1.md": "5e8eb4cd1ce6ff9c",
@@ -32,10 +32,10 @@
     "third_party/README.md": "be6ccb9afa1eee2f",
     "tools/external_skills.py": "5e1e97e7bcfbc00d",
     "tools/ledger.py": "5f5e64c013256475",
-    "tools/pii_gate.py": "b8266e6376b40190",
+    "tools/pii_gate.py": "dff1961f16da47ab",
     "tools/setup.py": "a23119d79373f483"
   },
   "name": "ui_prompted",
   "template": "Project-Template",
-  "version": "1.9.0"
+  "version": "1.9.1"
 }

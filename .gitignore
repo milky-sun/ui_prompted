@@ -2,6 +2,7 @@
 
 # secrets, and what belongs to one machine; never commit
 .pii-names.ini
+.pii-names.ini.new
 /.secret/
 .env
 .env.*

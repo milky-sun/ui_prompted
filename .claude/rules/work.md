@@ -45,7 +45,7 @@ Rules, skills, tools and the field names of the ledger are in English. Task titl
 
 - Do not write personal names, secrets (passwords, tokens, keys), or the IP addresses and host names of real machines into files under git, commit messages or PRs. Name people by role. Keep secrets in `.secret/`; elsewhere write only their file name there or the name of the environment variable.
 - When a command needs the name or address of the user, take it from a variable instead of writing it: `"$(git config user.name)"`, `"$(git config user.email)"`, `~`, `$USER`, `origin` instead of the URL. The same holds for file and branch names.
-- `tools/pii_gate.py` checks this when a file is written, committed and pushed. The names are in `.pii-names.ini`, outside git; never copy its entries into any other file. If it stops you, rewrite the text. Change `[allow]` or go around the check only when the user says so.
+- `tools/pii_gate.py` checks this when a file is written, committed and pushed. The names are in `.pii-names.ini`, outside git; never open it or copy its entries into any other file (`add-names FILE` fills it from a list without showing it). If it stops you, rewrite the text. Change `[allow]` or go around the check only when the user says so.
 - What it only reports (other IP addresses, home folders, files that are not text), look at: if it is a real machine or person, replace it and tell the user.
 - It misses names that are not in the list and passwords in ordinary words. Read the diff yourself. After a name was added: `python3 tools/pii_gate.py scan`, then `scan --history`.
 - Give the text of a PR or issue as a file (`--body-file`): then it is checked. A text taken from elsewhere (`--body "$(cat FILE)"`) is not.

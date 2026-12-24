@@ -7,6 +7,7 @@
   pii_gate.py post-merge            git hook: what a merge or pull brought in; it can only report
   pii_gate.py pre-push              git hook: the commits that no remote has yet, e.g. from before a name was added
   pii_gate.py init                  create .pii-names.ini if missing, and install the git hooks (tools/setup.py calls this)
+  pii_gate.py add-names FILE        copy the names in FILE (one per line) into .pii-names.ini; prints only how many
   pii_gate.py scan [--history]      check every file of the project, e.g. after adding a name; or every commit
 
 The git hooks are what decides: they see exactly what git is about to record, however the command was written.
@@ -256,16 +257,22 @@ def gitleaks_path():
 
 
 def gitleaks(text):
+    """The numbers of the lines with a secret; [0] when gitleaks does not say where."""
     exe = gitleaks_path()
     if not text or not exe:
-        return False
-    r = subprocess.run([exe, "stdin", "--redact=100", "--no-banner", "--exit-code", "42"], input=text.encode("utf-8", "replace"),
-                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        return []
+    r = subprocess.run([exe, "stdin", "--redact=100", "--no-banner", "--exit-code", "42", "--report-format", "json", "--report-path", "-"], input=text.encode("utf-8", "replace"),
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if b"unknown command" in r.stderr:  # before 8.19 it cannot read stdin: as if it were not installed
-        return False
+        return []
     if r.returncode not in (0, 42):
         raise RuntimeError("gitleaks failed (exit code %d)" % r.returncode)
-    return r.returncode == 42
+    if r.returncode == 0:
+        return []
+    try:
+        return sorted({int(f["StartLine"]) for f in json.loads(r.stdout.decode("utf-8", "replace"))}) or [0]
+    except (ValueError, KeyError, TypeError):
+        return [0]
 
 
 def read(path):
@@ -304,8 +311,9 @@ def check_rows(rows, rules):
             continue
         for k in rules.scan(line, "%s:%s" % (shown(name), n)) if n else rules.file_name(line):
             hits.append("%s:%s  %s" % (shown(name), n, k) if n else "file name  " + k)
-    if gitleaks(rules.rest("\n".join(r[2] for r in rows if r[1]))):
-        hits.append("secret (gitleaks)")
+    lines = [r for r in rows if r[1]]
+    for n in gitleaks("\n".join(rules.rest(r[2]) for r in lines)):
+        hits.append("%s:%s  secret (gitleaks)" % (shown(lines[n - 1][0]), lines[n - 1][1]) if 0 < n <= len(lines) else "secret (gitleaks)")
     return hits
 
 
@@ -641,6 +649,33 @@ def init():
     return result
 
 
+def add_names(source):
+    path, line_of = list_path(), {}
+    if git("rev-parse", "--is-inside-work-tree").stdout.strip() == b"true" and git("check-ignore", "-q", path).returncode != 0:
+        print("nothing was copied: git does not ignore %s yet. Add it to .gitignore first" % LIST)
+        return 1
+    with open(source, encoding="utf-8-sig") as f:
+        for n, word in enumerate(f.read().splitlines(), 1):
+            word = word.strip()
+            if word and not re.match(r"[#;]", word):
+                if re.match(r"\[|none$", word) or re.search(r"\s[#;]", word):
+                    print("nothing was copied: line %d of the source would not be read as a name" % n)
+                    return 1
+                line_of.setdefault(word, n)
+    old = read(path) if os.path.exists(path) else SAMPLE
+    there = {l.strip() for l in old.splitlines()}
+    new = [w for w in line_of if w not in there]
+    if new:
+        sections = re.findall(r"^\s*\[(\w+)\]\s*$", old, re.M)
+        text = old.rstrip("\n") + "\n" + ("" if sections and sections[-1].lower() == "names" else "\n[names]\n") + "\n".join(new) + "\n"
+        with open(os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(path + ".new", path)
+    Rules()  # can it be read?
+    print("%d names copied, %d were there already" % (len(new), len(line_of) - len(new)))
+    return 0
+
+
 def claude_hook():
     try:
         data = json.load(sys.stdin)
@@ -664,6 +699,8 @@ def main(args):
         return claude_hook()
     if args == ["init"]:
         return init()
+    if len(args) == 2 and args[0] == "add-names":
+        return add_names(args[1])
     if args in (["pre-commit"], ["scan"], ["scan", "--history"]) or (args[0] == "commit-msg" and len(args) == 2) \
             or args[0] in ("post-merge", "pre-push"):
         return git_hook(args)
