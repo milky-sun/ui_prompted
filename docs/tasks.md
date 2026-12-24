@@ -67,6 +67,42 @@
 - acceptance: ①git ls-files '*.md' の全件（third_party/・reference/ の中身と skill を除く）が docs/README.md から辿れ、文書内のリンク切れが 0 件 ②同じ事実の重複と矛盾の一覧を user に見せ、全件に直した・残した理由が付いている ③CLAUDE.md の規則が 1 つも失われていない（消した行の差分で確かめる） ④ledger.py check が通る
 - SoT: docs/README.md
 
+### T-000007 レビューの基準 6 項目を決める
+
+- status: `blocked`
+- blockedBy: `user`
+- pending: `T-000007-1.md`
+- order: 40
+- origin: `user`
+- body: docs/review-profile.md の値が空欄。空欄の間は round-review が始まらない。急がない: 次にまとまった変更をするときまでに決めればよい
+- acceptance: docs/review-profile.md の 6 項目すべてに、user が決めた値（無ければ none）が入っている
+- SoT: docs/review-profile.md
+- progress 2026-12-25: レビューの基準の値を待つ
+
+### T-000008 秘密情報の検査の誤検出 2 件をどうするか決める
+
+- status: `blocked`
+- blockedBy: `user`
+- pending: `T-000008-1.md`
+- order: 41
+- origin: `found`
+- body: python3 tools/pii_gate.py scan が CLAUDE.md の 110 行と mobile_design.html の 132 行を秘密情報として挙げる。どちらも設定を保存する localStorage の鍵の名前で、秘密ではない。残すと scan は 1 で終わり、この行を移す commit（T-000006 の CLAUDE.md の分割など）が止まる
+- acceptance: user の答えのとおりにした後、scan がこの 2 か所を挙げない。または、残すと決めた理由がこの task に在る
+- SoT: CLAUDE.md
+- progress 2026-12-25: 許可の一覧に入れるかの答えを待つ
+
+### T-000009 手元の commit を push する
+
+- status: `blocked`
+- blockedBy: `user`
+- pending: `T-000009-1.md`
+- order: 42
+- origin: `user`
+- body: 2026-12-25 の、作業の進め方をそろえた commit がまだ push されていない（git log origin/main..HEAD で分かる）。この repo は公開なので、台帳・問い・memory/ も公開される。user は公開してよいと答え、名前などの検査では、足した行に該当は無かった。push の指示はまだ無い
+- acceptance: node tests/run.mjs がすべて通った後に push し、git status -sb に ahead が出ない
+- SoT: CLAUDE.md
+- progress 2026-12-25: push の指示を待つ
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
 
 ### T-000001 文書とタスク管理の仕組みを立てる
