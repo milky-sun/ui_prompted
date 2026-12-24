@@ -18,6 +18,7 @@
     ".claude/skills/unattended-work/scripts/unattended.py": "43e49a025cc11bfc",
     ".gitignore": "47ce28359ea1c206",
     "AGENTS.md": "5d71fb1709f0137a",
+    "CLAUDE.md": "fea69b2a949b230d",
     "docs/README.md": "7e7cedd6ecb277b8",
     "docs/handoff.md": "ea64dfc6807853e6",
     "docs/ledger-format.md": "0a31f86fe5e002b6",
@@ -36,5 +37,5 @@
   },
   "name": "ui_prompted",
   "template": "Project-Template",
-  "version": null
+  "version": "1.9.0"
 }

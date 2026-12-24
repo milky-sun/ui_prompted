@@ -1,9 +1,23 @@
 # ui_prompted — 项目记忆 / Project Memory
 
-> 本文件是本项目的全部记忆载体（铁则：所有记忆只用 `~/ClaudeWork/ui_prompted` 文件夹，且全部纳入 git 管理）。
-> This file is the project's memory store (rule: all memory lives only in this folder, and is all under git version control).
+> 本文件是入口：概要、本项目的规则、设计决策。笔记在 `memory/`，任务在 `docs/tasks.md`（铁则：所有记忆只用本文件夹，且全部纳入 git 管理）。
+> Entry point: overview, rules of this project, design decisions. Notes go to `memory/`, tasks to `docs/tasks.md` (rule: all memory lives only in this folder, and is all under git version control).
 
-## 铁则 / Iron rules
+## 目标 / Overview
+为 UI 建模做一个轻量草图工具（手机端 + 网页端）：快速绘制 + 写描述 → 输出可直接喂给 AI 的 Markdown。
+A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add descriptions → output AI-ready Markdown.
+
+## Rules of this project only
+
+下面的「铁则」和「工作习惯」优先于 `.claude/rules/work.md`。与其不同之处：
+"Iron rules" and "Working preferences" below win over `.claude/rules/work.md`. Where they differ from it:
+
+- 凭据放在 `../.cres/`，不放 `.secret/`。The credential stays in `../.cres/`, not in `.secret/`.
+- 禁用 `gh`：`work.md` 中关于 PR / issue 命令的说明不适用。`gh` is forbidden, so what `work.md` says about PR and issue commands does not apply.
+- 不需要 PR，可直接 push 到 main（先跑测试）。No PR needed; push straight to main after the tests.
+- 任务台账、提问和报告用日文；其他文档沿用中英双语。The ledger, questions and reports are in Japanese; the other documents stay CN+EN.
+
+### 铁则 / Iron rules
 - 所有记忆只保存在本文件夹内，并全部纳入 git 管理。All memory stays inside this folder and is fully tracked by git.
 - **零依赖优先。Dependency policy:** 1) 能自写就自写；2) 必须用 OSS 时**贴入并固定版本**（vendoring，注明出处/版本/许可证）；3) **不运行时引用 CDN/动态加载**（破坏离线、CDN 故障、版本漂移、需 SRI）。保持"单文件·离线·永久可用"。
 - Git 版本管理，使用项目独立账户（非全局）。Per-project git account (not global):
@@ -17,7 +31,7 @@
 - 项目语言：代码注释可中英；但 **UI 显示一律英文（不出现中文）**。
   Project language: comments may be CN+EN, but **the UI is English-only** (decided 2026-05-30, supersedes the old "CN+EN UI" rule).
 
-## 工作习惯 / Working preferences
+### 工作习惯 / Working preferences
 - **不要自动用浏览器打开 `index.html`**，用户会自己打开/刷新。Do NOT auto-run `open index.html`; the user opens it themselves.
 - **UI 文案只用英文**。新增按钮/标签/toast/prompt 等界面文字一律英文，不要再写中文。
   All NEW user-facing UI text (buttons, labels, toasts, prompts) must be English only.
@@ -26,10 +40,6 @@
 - **commit message 不要写 `Co-Authored-By`**（也不要任何 AI 署名）。No `Co-Authored-By` / AI sign-off lines in commit messages.
 - **记录（CLAUDE.md / commit）只写本项目，不提及任何其他项目/账号/路径。**
   Records (CLAUDE.md / commits) describe THIS project only — never reference other projects, accounts, or paths.
-
-## 目标 / Goal
-为 UI 建模做一个轻量草图工具（手机端 + 网页端）：快速绘制 + 写描述 → 输出可直接喂给 AI 的 Markdown。
-A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add descriptions → output AI-ready Markdown.
 
 ## 设计决策 / Decisions
 - **形态（2026-06-12 起）**: 无构建，浏览器直接打开；多页 + 共享引擎（仍零依赖、离线、本地文件引用，无 CDN）。
@@ -123,7 +133,10 @@ project = { pages:[ { id, name, isHome, canvasW, canvasH,
   - mobile: `ui_prompted-project-v1` / `ui_prompted-prefs-v1`（旧 `easy-xml-*` 仍会被读取一次以迁移）
   - web: `ui_prompted-web-project-v1` / `ui_prompted-web-prefs-v1`（无 legacy）
 
-## 待办 / TODO（候选）
-- [ ] 入口页 index.html 完善（目前是简陋两卡片，用户预告后续会改）
-- [ ] Import HTML 实战调优（真实网站的映射规则阈值、警告面板化而非只进 console）
-- [ ] 直接输出可粘贴的项目快照（HTML 内嵌）
+## 待办 / TODO
+
+见任务台账 `docs/tasks.md`（`python3 tools/ledger.py list`）。See the task ledger.
+
+## Rules of work
+
+They are in [.claude/rules/work.md](.claude/rules/work.md), which Claude Code loads by itself; any other agent reads it now. That file comes from the template and is replaced when the template changes, so do not edit it. Write what differs here under "Rules of this project only": this file wins.
