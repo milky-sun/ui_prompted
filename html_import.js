@@ -217,6 +217,12 @@
       Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
     return { hex, a };
   }
+  // color c painted over the opaque color `base` / 把 c 叠在不透明的 base 上
+  function blend(c, base) {
+    if (!c || c.a <= 0.01) return base;
+    const at = (h, i) => parseInt(h.slice(i, i + 2), 16);
+    return "#" + [1, 3, 5].map(i => Math.round(at(c.hex, i) * Math.min(1, c.a) + at(base, i) * (1 - Math.min(1, c.a))).toString(16).padStart(2, "0")).join("");
+  }
   function bgVisible(cs) { const c = parseColor(cs.backgroundColor); return !!(c && c.a > 0.01); }
   function sideVisible(cs, side) {
     const c = parseColor(cs["border" + side + "Color"]);
@@ -249,7 +255,7 @@
   }
 
   function isTextLeaf(node) {
-    if (!(node.textContent || "").trim()) return false;
+    if (!textOf(node, 120)) return false;          // nothing visible / 没有可见文字
     for (const c of node.querySelectorAll("*")) {
       if (!INLINE_TAGS.has(c.tagName) && !SKIP_TAGS.has(c.tagName)) return false;
     }
@@ -264,6 +270,8 @@
     return walk(node);
   }
   const HAS_WORD = /[\p{L}\p{N}]/u;
+
+  const H_ANY = "h1, h2, h3, h4, h5, h6";
 
   function isShown(node) {
     if (!node.getClientRects().length) return false;
@@ -294,13 +302,27 @@
     return s.slice(0, 60);
   }
 
+  const EMBEDS = "input:not([type=hidden]), select, textarea, button, iframe, video, canvas, table";
+  const MEDIA = "img, svg";
+
+  // text of a label without the controls inside it / 标签文字，不含其中的控件
+  function labelText(lb) {
+    let s = "";
+    const walk = (n) => n.childNodes.forEach(c => {
+      if (c.nodeType === 3) s += c.data;
+      else if (c.nodeType === 1 && !/^(SELECT|BUTTON|TEXTAREA|SVG|STYLE|SCRIPT)$/i.test(c.tagName) && isShown(c)) { s += " "; walk(c); s += " "; }
+    });
+    walk(lb);
+    return s.replace(/\s+/g, " ").trim();
+  }
+
   function labelForControl(node, doc) {
     if (node.id) {
       const lb = doc.querySelector('label[for="' + node.id.replace(/"/g, '\\"') + '"]');
-      if (lb) return textOf(lb, 80);
+      if (lb) return labelText(lb).slice(0, 120);
     }
     const p = node.closest("label");
-    return p ? textOf(p, 80) : "";
+    return p ? labelText(p).slice(0, 120) : "";
   }
 
   function walkDom(doc, win, opts, maxY) {
@@ -329,7 +351,9 @@
         x: Math.max(0, Math.round(r.x)), y: Math.max(0, Math.round(r.y)),
         w: Math.max(2, Math.round(r.w)), h: Math.max(2, Math.round(r.h)),
         text: "", note: noteFor(node), textPos: null,
-        color: hasBg ? bg.hex : under,
+        // frames keep the color behind them; controls stay white because their text is drawn dark
+        // 框沿用背后的颜色；控件保持白底，因为其文字固定为深色
+        color: hasBg ? bg.hex : type === "rect" ? under : "#ffffff",
         opacity: round2(Math.min(1, (hasBg ? bg.a : 1) * (isNaN(elOp) ? 1 : elOp))),
         linkTo: null, ref: null, groupKey: groupKey || null,
       }, extra || {});
@@ -337,10 +361,16 @@
     const fgColorOf = (cs) => { const c = parseColor(cs.color); return (c && c.hex) || "#1d2330"; };
 
     // a box is only visible if it differs from what is behind it / 与背后颜色相同的底色等于看不见
-    const isBoxy = (cs) => (bgVisible(cs) && parseColor(cs.backgroundColor).hex !== under) || borderVisible(cs) || shadowVisible(cs);
+    const isBoxy = (cs) => (blend(parseColor(cs.backgroundColor), under) !== under) || borderVisible(cs) || shadowVisible(cs);
     const alignOf = (cs) => cs.display === "inline" ? null : /center/.test(cs.textAlign) ? "mc" : /right|end/.test(cs.textAlign) ? "mr" : null;
     const pushLines = (node, cs, r, groupKey) => {
-      if (borderVisible(cs) || r.w < 40) return;
+      if (borderVisible(cs)) return;
+      const left = parseFloat(cs.borderLeftWidth);
+      if (left >= 2 && r.h >= 16 && sideVisible(cs, "Left")) {      // accent line of a quote / 引用块的竖线
+        const c = parseColor(cs.borderLeftColor) || { hex: "#d0d0d0", a: 1 };
+        push(makeEl("divider", node, cs, { x: r.x, y: r.y, w: left, h: r.h }, groupKey, { color: c.hex, opacity: round2(c.a) }));
+      }
+      if (r.w < 40) return;
       for (const side of ["Top", "Bottom"]) if (sideVisible(cs, side)) {
         const h = parseFloat(cs["border" + side + "Width"]);
         const el = makeEl("divider", node, cs, { x: r.x, y: side === "Top" ? r.y : r.y + r.h - h, w: r.w, h }, groupKey);
@@ -353,8 +383,7 @@
     // page background: without it, light text of a dark page would be unreadable
     // 页面底色：深色页面若不画底色，浅色文字会看不见
     for (const n of [doc.documentElement, doc.body]) {
-      const c = parseColor(win.getComputedStyle(n).backgroundColor);
-      if (c && c.a > 0.01) under = c.hex;
+      under = blend(parseColor(win.getComputedStyle(n).backgroundColor), under);
     }
     const pageBg = under;
     if ([1, 3, 5].some(i => parseInt(pageBg.slice(i, i + 2), 16) < 240)) {
@@ -366,11 +395,17 @@
     // a label next to a checkbox/radio is part of that control / 复选框与单选框的标签归控件所有
     const claimed = new Map();        // label → its control
     doc.querySelectorAll("input[type=checkbox], input[type=radio]").forEach(n => {
-      if (isShown(n)) for (const lb of n.labels || []) claimed.set(lb, n);
+      const q = n.getBoundingClientRect();          // visually hidden (custom toggle): the label stands alone
+      if (q.width * q.height < 16 || !isShown(n) || parseFloat(win.getComputedStyle(n).opacity) === 0) return;
+      for (const lb of n.labels || []) {
+        // a card-like label is content of its own / 卡片式标签本身就是内容
+        if (labelText(lb).length <= 120 && !lb.querySelector("h1, h2, h3, h4, h5, h6, p, ul, ol")) claimed.set(lb, n);
+      }
     });
     const checkRect = (node, r) => {
       let x1 = r.x + r.w, y0 = r.y, y1 = r.y + r.h;
       for (const lb of node.labels || []) {
+        if (!claimed.has(lb) || [...lb.querySelectorAll(EMBEDS + ", " + MEDIA)].some(n => n !== node)) continue;
         const q = rectOf(lb);
         if (!q.w || q.y > y1 || q.y + q.h < y0) continue;       // label elsewhere: keep the small box
         x1 = Math.max(x1, q.x + q.w); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y + q.h);
@@ -397,8 +432,9 @@
       if (r.w * r.h < 16 && !node.children.length) continue;   // tiny leaf / 极小元素
       const tag = node.tagName.toUpperCase();   // inline <svg> keeps lower case / 内联 svg 的标签名是小写
       if (claimed.has(node)) {
-        const n = claimed.get(node);
-        if (node.contains(n)) queue.push({ node: n, depth: depth + 1, groupKey, bg });
+        node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {     // the control itself and anything else in the label
+          if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
+        });
         continue;
       }
 
@@ -493,10 +529,10 @@
       // ---- text leaves ----
       // headings and paragraphs stay one text even with an icon or image inside
       // 标题和段落即使含图标/图片也保持为一段文字
-      const wholeText = (HEADINGS.has(tag) || tag === "P") && HAS_WORD.test(node.textContent || "");
+      const wholeText = (HEADINGS.has(tag) || tag === "P") && !node.querySelector(EMBEDS) && !!textOf(node, 120);
       if (wholeText || isTextLeaf(node)) {
-        if (wholeText) node.querySelectorAll("img, svg, button, input, select, textarea").forEach(n => {
-          if (!n.parentElement.closest("svg, button, select")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
+        if (wholeText) node.querySelectorAll(MEDIA).forEach(n => {
+          if (!n.parentElement.closest("svg")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
         });
         if (isBoxy(cs)) {
           // a boxy text leaf keeps its box: rect with the text inside
@@ -511,7 +547,7 @@
           } else push(box);
           continue;
         }
-        const type = HEADINGS.has(tag) ? "heading" : (tag === "A" ? "link" : "text");
+        const type = node.closest(H_ANY) && tag !== "A" ? "heading" : (tag === "A" ? "link" : "text");
         const el = makeEl(type, node, cs, r, groupKey, { text: textOf(node, 120), textPos: alignOf(cs) });
         el.color = fgColorOf(cs);                  // foreground color for text-likes / 文本类用前景色
         el.opacity = 1;
@@ -537,7 +573,7 @@
       }
       pushLines(node, cs, r, gk);
       if (out.length >= maxElements) { truncated = true; continue; }
-      const own = parseColor(cs.backgroundColor), inner = own && own.a > 0.5 ? own.hex : bg;
+      const inner = blend(parseColor(cs.backgroundColor), bg);
       for (const c of node.childNodes) {
         if (c.nodeType === 1) queue.push({ node: c, depth: depth + 1, groupKey: gk, bg: inner });
         // text directly inside a container, next to other elements / 容器里与其他元素并列的文字
@@ -546,7 +582,7 @@
           const q = range.getBoundingClientRect();
           if (q.width < 2 || q.height < 2 || q.top + sy >= maxY - 2) continue;
           const t = c.data.replace(/\s+/g, " ").trim();
-          push(makeEl("text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
+          push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
             { text: t.length > 120 ? t.slice(0, 119) + "…" : t, color: fgColorOf(cs), opacity: 1 }));
         }
       }

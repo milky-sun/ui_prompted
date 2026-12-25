@@ -21,9 +21,26 @@ try{
  L=await els("<p>Hi</p>","body{background:#222;color:#fff}"); ok("dark page background",L[0].type==="rect"&&L[0].color==="#222222"&&L[0].w===1280&&of(L,"text")[0].color==="#ffffff",L);
  L=await els("<pre style='background:#111;color:#eee;padding:8px'>code</pre>"); ok("text on a dark box is readable",of(L,"rect")[0]?.text===""&&of(L,"text")[0]?.color==="#eeeeee",L);
  L=await els("<h1 style='text-align:center'>Mid</h1>"); ok("alignment",L[0].textPos==="mc",L);
+ // markup outside the tuned pages
+ const S=L=>L.map(e=>e.type+":"+e.text).join("|");
+ L=await els("<p><label for=u>Username</label><br><input id=u style='width:300px;height:40px'></p>"); ok("form field in <p>",S(L)==="text:Username|input:"&&L[0].h<30,L);
+ L=await els("<p>Ready? <button>Sign up</button></p>"); ok("button in <p>",S(L).split("|").sort().join()==="button:Sign up,text:Ready?",L);
+ L=await els("<p>Country <select><option>Japan</option><option>France</option></select></p>"); ok("select in <p>",S(L).split("|").sort().join()==="select:Japan,text:Country",L);
+ L=await els("<p><input type=checkbox id=r><label for=r> Remember me</label></p>"); ok("checkbox in <p>",S(L)==="checkbox:Remember me",L);
+ res=await load("<p>Watch: <iframe srcdoc='<b>hi</b>' width=300 height=200></iframe></p><p>Clip <video width=300 height=200></video></p>"); L=res.pages[0].elements; ok("iframe and video in <p>",res.pages.length===2&&of(L,"rect").length===1&&of(L,"video").length===1&&txt(L,"text").join()==="Watch:,Clip",L);
+ L=await els("<h2>Title <button>Edit</button></h2>"); ok("heading with a button stays a heading",txt(L,"heading").join()==="Title"&&of(L,"button").length===1,L);
+ const sr=".s{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:-1px} .z{appearance:none;width:0;height:0;margin:0}";
+ L=await els("<div><label><input type=checkbox class=s><span>Dark mode</span></label></div><div><input type=radio class=z id=z><label for=z>Card</label></div>",sr); ok("label of a hidden control is kept",/Dark mode/.test(S(L))&&/Card/.test(S(L)),L);
+ L=await els("<label><input type=radio> Other: <input type=text placeholder=specify></label><br><label><input type=radio><img width=100 height=60 alt=Visa> Visa <select><option>one</option></select></label>"); ok("other content of a label is kept",txt(L,"radio").join()==="Other:,Visa"&&txt(L,"input").join()==="specify"&&txt(L,"image").join()==="Visa"&&txt(L,"select").join()==="one",L);
+ L=await els("<label><input type=radio><h3>Pro plan</h3><p>All features</p></label>"); ok("card-like label is kept",/heading:Pro plan/.test(S(L))&&/text:All features/.test(S(L)),L);
+ L=await els("<p>x</p>","body{background:rgba(0,0,0,.04)}"); ok("nearly transparent page background is not painted black",!L.some(e=>e.color==="#000000"&&e.type==="rect"),L);
+ L=await els("<button style='background:transparent;color:#fff;border:1px solid #fff'>Go</button><input style='background:transparent'>","body{background:#111}"); ok("transparent controls on a dark page stay readable",of(L,"button")[0].color==="#ffffff"&&of(L,"input")[0].color==="#ffffff",L);
+ L=await els("<div style='height:60px'><span style='display:none'>secret</span></div>"); ok("hidden text gives no element",!L.some(e=>e.type==="text"),L);
+ L=await els("<blockquote style='border-left:4px solid #999'><p>Quote</p></blockquote>"); ok("quote line is kept",of(L,"divider").length===1&&of(L,"divider")[0].w===4,L);
  // drawing of long text
  const draw=(w,h,text)=>{const g=document.createElementNS(SVGNS,"g"); TYPES.text.draw(g,{type:"text",w,h,text,color:"#000",textPos:null}); return [...g.querySelectorAll("text")];};
- const long="word ".repeat(30).trim(), W=draw(300,120,long); ok("long text wraps, nothing lost",W.length>2&&W.map(t=>t.textContent).join(" ")===long,W.length); ok("short text: one line",draw(300,24,"Hello").length===1);
+ const long="word ".repeat(30).trim(), W=draw(300,120,long); ok("long text wraps, nothing lost",W.length>2&&W.map(t=>t.textContent).join(" ")===long,W.length); {const g=document.createElementNS(SVGNS,"g"); TYPES.heading.draw(g,{type:"heading",w:320,h:40,text:"Create your account today!",color:"#000"}); ok("default-size heading keeps its font size",g.querySelector("text").getAttribute("font-size")==="28");}
+ ok("short text: one line",draw(300,24,"Hello").length===1);
  // warnings panel
  const panel=()=>document.querySelector("#importWarnings"), items=()=>[...panel().querySelectorAll("li")].map(l=>l.textContent), page=[{key:"pg0",name:"P",elements:[{type:"text",x:0,y:0,w:50,h:20,text:"a"}],suggestedW:1280,suggestedH:800}];
  freshProject(); render(); const many=Array.from({length:12},(_,i)=>"w"+i).concat("<img src=x>");

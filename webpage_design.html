@@ -132,11 +132,11 @@
 // ====================================================================
 // Text that does not fit on one line is wrapped inside its box; otherwise drawn as one line.
 // 一行放不下的文字在框内换行；放得下则照旧画一行。
-function fitLabel(g, el, text, color, s, wrapMax, weight) {
+function fitLabel(g, el, text, color, s, wrapMax, minH, weight) {
   const width = (t, size) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.52), 0) * size;
   const maxW = Math.max(20, el.w - 12);
   const p0 = textXY(el, s);
-  if (width(text, s) <= el.w || el.h < 28) { label(g, p0.x, p0.y, text, color, s, p0.anchor, weight); return true; }
+  if (width(text, s) <= el.w || el.h < minH) { label(g, p0.x, p0.y, text, color, s, p0.anchor, weight); return true; }
   const wrap = (size) => {
     const lines = []; let line = "";
     for (const w of text.match(/[\u2e80-\uffff]|[^\s\u2e80-\uffff]+\s*|\s+/g) || []) {
@@ -227,21 +227,21 @@ window.APP_CONFIG = {
       label: "H Heading", w: 320, h: 40, text: "Heading", color: "#1d2330", textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 16), 34);
-        fitLabel(g, el, el.text || "Heading", el.color || "#1d2330", s, 34, 700);
+        fitLabel(g, el, el.text || "Heading", el.color || "#1d2330", s, 34, 48, 700);
       },
     },
     text: {
       label: "T Text", w: 280, h: 24, text: "Paragraph text", color: "#1d2330", textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 12), 28);
-        fitLabel(g, el, el.text || "Text", el.color || "#1d2330", s, 16);
+        fitLabel(g, el, el.text || "Text", el.color || "#1d2330", s, 16, 28);
       },
     },
     link: {
       label: "🔗 Link", w: 120, h: 22, text: "Link", color: "#2563eb", textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 12), 24), p = textXY(el, s);
-        if (!fitLabel(g, el, el.text || "Link", el.color || "#2563eb", s, 16)) return;   // wrapped: no underline
+        if (!fitLabel(g, el, el.text || "Link", el.color || "#2563eb", s, 16, 28)) return;   // wrapped: no underline
         const tw = (el.text || "Link").length * s * 0.55;   // approx underline width / 近似下划线宽
         line(g, p.x, p.y + 3, p.x + Math.min(tw, el.w - 10), p.y + 3, el.color || "#2563eb");
       },
@@ -444,6 +444,7 @@ window.APP_CONFIG = {
 
   function handleFiles(files) {
     if (!files || !files.length) return;
+    showImportWarnings([]);                      // belongs to the previous import / 上一次导入的警告
     const all = [...files];
     const htmls = all.filter(f => /\.html?$/i.test(f.name));
     if (!htmls.length) { toast("No .html file in the selection"); return; }
