@@ -135,7 +135,9 @@
   async function prepareHtmlFile(file, fileMap, warnings) {
     const doc = new DOMParser().parseFromString(await readText(file), "text/html");
     const t = doc.querySelector("title");
-    const title = (t && t.textContent.trim()) || file.name.replace(/\.[^.]*$/, "");
+    // becomes a page name: one line, like the browser shows it / 用作页名：与浏览器显示一致，合并为一行
+    const line = (s) => xmlSafe(s).replace(/\s+/g, " ").trim();
+    const title = line(t && t.textContent) || line(file.name.replace(/\.[^.]*$/, "")) || "Imported page";
     return { html: await flattenDoc(doc, fileMap, warnings), title };
   }
 

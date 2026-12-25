@@ -1563,6 +1563,7 @@ function pageNameById(id) { const p = project.pages.find(x => x.id === id); retu
 // 换行和制表符写成字符引用，否则解析后会变成空格
 function esc(s) { return xmlSafe(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\t\n\r]/g, c => `&#${c.charCodeAt(0)};`); }
 function r(n) { return Math.round(n); }
+function oneLine(s) { return xmlSafe(s).replace(/\s+/g, " ").trim(); }   // for the Markdown around the XML / 用于 XML 之外的 Markdown 行
 
 // Is the color part of the design? White means "never set" for types without a color of their own (several draw
 // another default, e.g. a dark footer: writing white would contradict the picture). Types that have one
@@ -1605,7 +1606,7 @@ function buildMarkdown() {
   const target = project.target || CFG.defaultTarget;
   const home = project.pages.find(p => p.isHome);
   md += `> Target: ${target}\n`;
-  md += `> Entry point (first screen shown on app launch): ${home ? "`" + home.name + "`" : "—"}\n`;
+  md += `> Entry point (first screen shown on app launch): ${home ? "`" + oneLine(home.name) + "`" : "—"}\n`;
   md += "> Coordinates are approximate references, not exact values; adapt the layout to real screen sizes\n";
   if (project.pages.some(p => p.elements.some(e => e.constraint === "fixed"))) {
     md += "> `constraint=\"fixed\"`: follow content, order and relative position as drawn; everything else is free to improve\n";
@@ -1616,7 +1617,7 @@ function buildMarkdown() {
   md += "\n";
 
   project.pages.forEach(p => {
-    md += `## ${p.name}${p.isHome ? " (entry point)" : ""}\n\n`;
+    md += `## ${oneLine(p.name)}${p.isHome ? " (entry point)" : ""}\n\n`;
     md += "```xml\n";
     md += `<screen name="${esc(p.name)}"${p.isHome ? ' home="true"' : ""} width="${p.canvasW}" height="${p.canvasH}">\n`;
     const emitted = new Set();   // groups already written / 已写出的组
@@ -1642,7 +1643,7 @@ function buildMarkdown() {
     const links = p.elements.filter(e => e.linkTo);
     if (links.length) {
       md += `### 🔗 Links\n`;
-      links.forEach(e => { md += `- **${e.type}** \`${e.name}\`${e.text ? ` "${xmlSafe(e.text).replace(/\s+/g, " ")}"` : ""} → **${pageNameById(e.linkTo)}**\n`; });
+      links.forEach(e => { md += `- **${e.type}** \`${e.name}\`${e.text ? ` "${oneLine(e.text)}"` : ""} → **${oneLine(pageNameById(e.linkTo))}**\n`; });
       md += "\n";
     }
   });
@@ -1660,7 +1661,7 @@ function parseMarkdown(md) {
   const targetM = md.match(/^>\s*Target:\s*(.+?)\s*$/m) || md.match(/\[TARGET:\s*([^\]]*)\]/);
   proj.target = targetM ? targetM[1].trim() : CFG.defaultTarget;
   // entry/home: prefer screen home="true"; fall back to the readable line or legacy [HOME:]
-  const homeM = md.match(/Entry point[^\n]*:\s*`?([^`\n]+?)`?\s*$/m) || md.match(/\[HOME:\s*([^\]]*)\]/);
+  const homeM = md.match(/^>?\s*Entry point[^:\n]*:\s*`?([^\n]+?)`?\s*$/m) || md.match(/\[HOME:\s*([^\]]*)\]/);
   const homeName = homeM ? homeM[1].trim() : null;
 
   const parts = md.split(/^##\s+/m).slice(1);
@@ -1668,14 +1669,20 @@ function parseMarkdown(md) {
 
   parts.forEach(part => {
     const nl = part.indexOf("\n");
-    let header = (nl >= 0 ? part.slice(0, nl) : part).trim().replace(/\((entry point|Home)\)\s*$/i, "").trim();
+    const heading = (nl >= 0 ? part.slice(0, nl) : part).trim();
+    const header = heading.replace(/\((entry point|Home)\)\s*$/i, "").trim();
     const bodyTxt = nl >= 0 ? part.slice(nl + 1) : "";
     const page = { id: id("p"), name: header || ("Page " + n), isHome: false, elements: [], memos: [], canvasW: CFG.defaultCanvas.w, canvasH: CFG.defaultCanvas.h };
 
     // the block ends at a line that starts with ```; the same characters inside a line are part of a text
     // 代码块在以 ``` 开头的行结束；行内的 ``` 是文字的一部分（后一种写法用于手写的单行块）
     const xmlM = bodyTxt.match(/```xml\s*([\s\S]*?)\n {0,3}```/) || bodyTxt.match(/```xml\s*([\s\S]*?)```/);
-    if (xmlM) parseScreen(xmlM[1], page, id, linkFix, refFix);
+    if (xmlM) {
+      // <screen name> holds the exact name; the heading wins only if it was edited by hand
+      // <screen name> 是准确的页名；只有标题被手工改过时才以标题为准
+      const exact = parseScreen(xmlM[1], page, id, linkFix, refFix), shown = oneLine(exact);
+      if (shown && (shown === heading || shown === heading.replace(/\s*\(entry point\)$/, ""))) page.name = exact;
+    }
 
     const memoM = bodyTxt.match(/###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$)/);
     if (memoM) {
@@ -1692,7 +1699,8 @@ function parseMarkdown(md) {
   refFix.forEach(({ el, name }) => { const p = byName(name); el.ref = p ? p.id : null; });
 
   // home / 入口
-  let home = homeName ? byName(homeName) : null;
+  const isNamedHome = p => oneLine(p.name) === homeName;
+  let home = homeName ? proj.pages.find(p => p.isHome && isNamedHome(p)) || proj.pages.find(isNamedHome) : null;
   if (!home) home = proj.pages.find(p => p.isHome) || proj.pages[0];
   proj.pages.forEach(p => p.isHome = false);
   if (home) home.isHome = true;
@@ -1702,6 +1710,7 @@ function parseMarkdown(md) {
   return proj;
 }
 
+// fills `page` from the xml block; returns the name in <screen> ("" if none) / 填充 page，返回 <screen> 里的页名
 function parseScreen(xml, page, id, linkFix, refFix) {
   // tolerate a bare & (hand-written or older exports); comments are left alone, & is plain text there
   // 容忍裸 &（手写或旧导出）；注释里的 & 本来就是普通文字，不动
@@ -1750,6 +1759,7 @@ function parseScreen(xml, page, id, linkFix, refFix) {
     }
     note = "";
   });
+  return (screen.getAttribute && screen.getAttribute("name")) || "";
 }
 
 // ====================================================================

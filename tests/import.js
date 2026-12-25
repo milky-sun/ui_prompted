@@ -59,6 +59,13 @@ try{
  // white text of a dark page is in both exports
  {res=await load("<h1>Big</h1><p>Small</p><a href=#>Go</a><button style='background:transparent'>No color</button>","body{background:#111;color:#fff} a{color:#fff}"); freshProject(); migrate(); applyHtmlImport(res); const md=buildMarkdown(), ui=AgentDiff.flatten(buildAgentExport().pages[1].elements);
   ok("dark page: white text is written out",["heading","text","link"].every(t=>new RegExp(`<${t} [^>]*color="#ffffff"`).test(md)&&ui.find(n=>n.type===t)?.style.color==="#ffffff")&&!/<button [^>]*color=/.test(md)&&!ui.find(n=>n.type==="button").style.color,md);}
+ // titles that are awkward as page names keep their name and the iframe link through Markdown
+ for(const [title,name] of [["My\n   long\ttitle","My long title"],["Welcome (Home)","Welcome (Home)"],["Docs (entry point)","Docs (entry point)"],["Shop: Home","Shop: Home"],["A `b` & <c> \"d\"","A `b` & <c> \"d\""],["## x\u0007","## x"]]){
+  const f=new File(["<html><head><title>"+title.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</title></head><body><iframe srcdoc='<p>inner</p>' width=300 height=200></iframe></body></html>"],"a.html",{type:"text/html"});
+  for(const home of [false,true]){freshProject(); migrate(); applyHtmlImport(await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f})); if(home){project.pages.forEach(p=>p.isHome=false); project.pages[1].isHome=true;}
+   const st=()=>[project.pages.map(p=>[p.name,p.isHome]),project.pages[1].elements.map(e=>e.linkTo&&pageNameById(e.linkTo))], before=st(); setMode("code"); const done=applyCode(); setMode("visual");
+   ok(`title ${JSON.stringify(title)}${home?" as home":""}: name and link survive Apply`,done&&before[0][1][0]===name&&before[1].includes(name+"_iframe")&&JSON.stringify(st())===JSON.stringify(before),[before,st()]);}}
+ {freshProject(); migrate(); project=parseMarkdown(buildMarkdown().replace("## Home (entry point)","## Start (entry point)")); ok("a heading edited by hand renames the page",project.pages[0].name==="Start"&&project.pages[0].isHome,project.pages[0].name);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");
