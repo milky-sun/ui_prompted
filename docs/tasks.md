@@ -26,7 +26,7 @@
 
 ### T-000011 暗い底色のボタンと入力欄の文字を、草図でも読めるようにする
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 44
 - origin: `found`
@@ -34,6 +34,7 @@
 - acceptance: 底色が暗いとき文字が明るい色で描かれ、明るいとき今のままであることを、文字を持つ全種類の要素についてテストが確かめる。書き出す PNG も同じ。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
 - note 2026-12-26: 未着手のまま引き継ぎ。先に書いたテストが git stash にある（git stash list の「T-000011: test written first」。tests/app.js の「// HTML import」の前に入る 1 ブロック）。変更前のコードで失敗を確認済み（暗い塗りの上の暗い文字を全種類で検出）。計画: sketcher.js の「SVG helpers」の前に isDarkFill(color, opacity)（白地に不透明度で重ねた塗りの相対輝度が 0.179 未満なら暗い）と ink(el, color)（暗い塗りなら #ffffff、補助色 #8a8f99・#c4c9d2 は #e2e5ea、明るい塗りなら元の色）を足し、el.color の上に文字を書く draw の label の色を ink(el, 元の色) で包む。対象: sketcher.js の select・tabs・dialog（題名と ✕）、webpage_design.html の rect・image・button・input・textarea・navbar・header・footer・sidebar・section・card・list、mobile_design.html の rect・image・button・textfield・card・list・bottombar・sheet。テストの LIGHT（明るい塗りでの変更前の色の一覧。storeKey ごと）は空なので、stash のテストを変更前のコードで走らせた失敗出力から埋める。heading・text・link・icon は文字色が el.color 自身なので「self」と書いて比べる。終わったら docs/design.md の Known limits から「控件的文字颜色固定为深色」の文を外す
+- result 2026-12-26: commit d66c8c8。el.color の上に書く文字は ink() を通し、白のほうが読みやすい底色のときだけ白にする。全種類の要素を暗い底 3 色・明るい底・白・透明に近い底と、書き出し用の画像で検査。別の agent の判定で 4 節とも満たす、写しを 5 通り壊して赤になった（PNG 化の関数の中だけで色を変えた 6 通り目は赤にならない。PNG は大きさしか見ていない）。node tests/run.mjs は失敗 0。条件の外: 自分の底色を持たない checkbox・radio の文字は濃い色のままなので、暗いページの上では読みにくい
 
 ### T-000012 取り込んだ内容が、保存と出力でそのまま残るようにする
 
