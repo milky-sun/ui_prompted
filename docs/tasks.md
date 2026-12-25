@@ -122,7 +122,7 @@
 
 ### T-000019 パスワード欄の値を取り込まない
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 70
 - parent: `T-000012`
@@ -130,6 +130,7 @@
 - body: walkDom の INPUT が type=password の value を text に入れる。保存データと出力に残る
 - acceptance: value のある password 欄を取り込んでも、その値が要素・Markdown・ui.json のどこにも出ない。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit 2c899b6。type=password（大文字混じりも）の value を取り込まない。placeholder は残す。取り込み結果・project・Markdown・ui.json のどこにも値が出ないことを、iframe の中の欄も含めてテスト。別の agent の判定で全節を満たす、写しを 2 通り壊して両方赤。node tests/run.mjs は失敗 0。残ること: これより前に取り込んで保存した project の値は消えない。type=text にした欄の値は取り込む
 
 ### T-000020 ⌘/Ctrl+Z の割り当てと、止める呼び出しの検査を、テストで守る
 
