@@ -50,7 +50,7 @@
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 10
 - parent: `T-000012`
