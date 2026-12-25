@@ -98,7 +98,7 @@
 
 ### T-000017 文にバッククォート 3 つか制御文字があると、Code の Apply ができない
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 50
 - parent: `T-000012`
@@ -106,6 +106,7 @@
 - body: parseMarkdown と esc が、xml ブロックの中のこれらの文字を考えていない
 - acceptance: どちらを含む文でも Apply が成功し、バッククォートは元のまま残る。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit d139087。xml のブロックは行頭の ``` で終わるとみなし、行の中のものは文として残す。XML に書けない文字（制御文字・半分の絵文字）は xmlSafe() で、取り込み・読み込み・各出力のときに除く。文の改行とタブは往復で残る。別の agent の判定で全節を満たす、写しを 6 通り壊して 5 通りが赤（Code 欄に手で入れた制御文字を除く所だけは、テストが無い）。node tests/run.mjs は失敗 0
 
 ### T-000018 題名に改行があると、Apply で iframe のリンクが切れる
 
