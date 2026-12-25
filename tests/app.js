@@ -76,6 +76,35 @@ try{
   $("#cRegen").click(); type(gen+" "); key(); ok("regenerate: typing afterwards keeps the new text",codeArea.value===gen+" ");
   $("#cRegen").click(); setMode("visual"); addElement("text",9,9); undo(); ok("a later change of the design drops the discarded edits",mode==="visual"&&activePage().elements.every(e=>e.type!=="text"),mode);
   ok("no dialog was opened",dialogs===0,dialogs);}
+ // text stays readable on a dark fill and is unchanged on a light one, for every type; the PNG is drawn the same way
+ {const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+  const hex=f=>{f=String(f||"").toLowerCase(); if(/^#[0-9a-f]{3}$/.test(f))f="#"+[...f.slice(1)].map(c=>c+c).join(""); return /^#[0-9a-f]{6}$/.test(f)?f:null;};
+  const over=(h,op)=>"#"+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*op+255*(1-op)).toString(16).padStart(2,"0")).join("");
+  const contrast=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return Math.max(x,y)/Math.min(x,y);};
+  // what a text stands on: the last shape painted before it that covers it (null: nothing of its own element)
+  const texts=g=>[...g.querySelectorAll(":scope > text")].map(t=>{const a=t.getAttribute("text-anchor"),s=+t.getAttribute("font-size"),x=+t.getAttribute("x")+(a==="end"?-3:a==="middle"?0:3),y=+t.getAttribute("y")-s*.3; let bg=null;
+    for(let n=t.previousElementSibling;n&&!bg;n=n.previousElementSibling){const f=hex(n.getAttribute("fill")); if(!f)continue; const A=k=>+n.getAttribute(k);
+      const hit=n.tagName==="rect"?x>=A("x")&&x<=A("x")+A("width")&&y>=A("y")&&y<=A("y")+A("height"):n.tagName==="circle"?Math.hypot(x-A("cx"),y-A("cy"))<=A("r"):false;
+      if(hit)bg=over(f,n.hasAttribute("fill-opacity")?A("fill-opacity"):1);}
+    return {text:t.textContent,fill:hex(t.getAttribute("fill")),bg};});
+  const sample=(type,color,opacity=1)=>{const d=TYPES[type];return {type,w:d.w,h:d.h,x:0,y:0,text:d.text||"Label",color,opacity,textPos:null};};
+  const drawn=(type,color,opacity)=>{const g=document.createElementNS(SVGNS,"g"); drawShapes(g,sample(type,color,opacity),0); return texts(g);};
+  const types=Object.keys(TYPES), DARK=["#101828","#0d6efd","#7a1f1f"], bad=L=>L.filter(t=>t.bg&&contrast(t.fill,t.bg)<3);
+  const SHARED={include:"#3a6dd0",select:"#444444,#8a8f99",checkbox:"#2563eb,#1d2330",radio:"#1d2330",tabs:"#2563eb,#4a4f59,#4a4f59",dialog:"#1d2330,#8a8f99,#4a4f59,#ffffff",toast:"#ffffff",text:"self",rect:"#1d2330",image:"#8a8f99",icon:"self",divider:"",button:"#1d2330",card:"#1d2330",list:Array(5).fill("#4a4f59").join()};
+  const LIGHT=CFG.types.navbar?{...SHARED,heading:"self",link:"self",input:"#444444",textarea:"#444444",navbar:"#1d2330,#4a4f59,#4a4f59,#4a4f59,#4a4f59",header:"#1d2330,#8a8f99",footer:"#c4c9d2",sidebar:"#4a4f59,#4a4f59,#4a4f59",section:"#8a8f99",table:"#1d2330,#1d2330,#1d2330",video:"#2b2f3a"}
+   :{...SHARED,textfield:"#444444",toggle:"",topbar:"#ffffff,#ffffff,#ffffff",bottombar:"#5b9dff,#8a8f99,#8a8f99",sheet:"#1d2330",fab:"#ffffff"};
+  const fills=(t,c,op)=>drawn(t,c,op).map(x=>["heading","text","link","icon"].includes(t)&&x.fill===c?"self":x.fill).join();   // text whose color is the element's own
+  const light=Object.fromEntries(types.map(t=>[t,fills(t,"#fff7e0")]));
+  ok("light fill: text colors as before",types.every(t=>light[t]===LIGHT[t]),types.filter(t=>light[t]!==LIGHT[t]).map(t=>[t,light[t]]));
+  ok("white fill: text colors as on a light fill",types.every(t=>fills(t,"#ffffff")===light[t]),types.filter(t=>fills(t,"#ffffff")!==light[t]));
+  const onFill=types.filter(t=>drawn(t,"#fff7e0").some(x=>x.bg==="#fff7e0"));
+  ok("the check sees the types that write on their own fill",["button","rect","select","tabs","dialog","card","list","image"].every(t=>onFill.includes(t)),onFill);
+  DARK.forEach(c=>{const f=types.flatMap(t=>bad(drawn(t,c)).map(x=>[t,x.text,x.fill,x.bg])); ok("dark fill "+c+": every text is readable",!f.length,f);});
+  ok("dark but nearly transparent fill: text stays dark",types.every(t=>fills(t,"#101828",.1)===light[t]),types.filter(t=>fills(t,"#101828",.1)!==light[t]));
+  freshProject(); migrate(); const pg=activePage(); pg.canvasW=1400; pg.canvasH=types.length*40+900; types.forEach((t,i)=>pg.elements.push(Object.assign(sample(t,"#101828"),{id:nextId("e"),name:t,y:i*40,note:"",states:[],constraint:"flexible",linkTo:null,ref:null,groupId:null})));
+  const svg=pageSvg(pg,false), f=[...svg.querySelectorAll(":scope > g")].flatMap((g,i)=>bad(texts(g)).map(x=>[types[i],x.text,x.fill,x.bg]));
+  ok("exported picture: every text on a dark fill is readable",svg.querySelectorAll(":scope > g").length===types.length&&!f.length,f);
+  const png=await pagePng(pg,false); ok("exported picture: PNG is made",png.size>1000,png.size);}
  // HTML import
  if(window.HtmlImport){const f=new File(['<html><body><nav><a href=#>A</a><a href=#>B</a></nav><h1>Hi</h1><form><input placeholder=x><select><option>o</option></select><input type=checkbox><button>Go</button></form></body></html>'],"a.html",{type:"text/html"});
   freshProject(); const res=await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f}); applyHtmlImport(res); ok("html import names",activePage().elements.length>=5&&uniq(activePage())&&activePage().elements.every(e=>Array.isArray(e.states)),activePage().elements);}

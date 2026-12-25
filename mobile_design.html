@@ -216,7 +216,7 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 8);
-        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, "#1d2330", s, p.anchor); }
+        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, ink(el, "#1d2330"), s, p.anchor); }
       },
     },
     image: {
@@ -225,7 +225,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color || "#eef0f3", op, "#c4c9d2", 8);
         line(g, 0, 0, el.w, el.h, "#c4c9d2"); line(g, el.w, 0, 0, el.h, "#c4c9d2");
-        label(g, el.w / 2, el.h / 2 + 6, el.text || "🖼", "#8a8f99", 16, "middle");
+        label(g, el.w / 2, el.h / 2 + 6, el.text || "🖼", ink(el, "#8a8f99"), 16, "middle");
       },
     },
     icon: {
@@ -241,7 +241,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 22);
         const s = 15, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Button", "#1d2330", s, p.anchor, 600);
+        label(g, p.x, p.y, el.text || "Button", ink(el, "#1d2330"), s, p.anchor, 600);
       },
     },
     textfield: {
@@ -250,7 +250,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 6);
         const s = 14, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Input...", el.text ? "#444" : "#8a8f99", s, p.anchor);
+        label(g, p.x, p.y, el.text || "Input...", ink(el, el.text ? "#444" : "#8a8f99"), s, p.anchor);
       },
     },
     toggle: {
@@ -276,7 +276,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 2, 3, el.w, el.h, "#00000018", op, "none", 12);   // soft shadow / 阴影
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#ffffff" : el.color, op, "#e2e5ea", 12);
-        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, "#1d2330", s, p.anchor, 600); }
+        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, ink(el, "#1d2330"), s, p.anchor, 600); }
       },
     },
     list: {
@@ -288,7 +288,7 @@ window.APP_CONFIG = {
         for (let i = 1; i < rows; i++) { const ly = i * (el.h / rows); line(g, 0, ly, el.w, ly, "#e3e3e3"); }
         for (let i = 0; i < rows; i++) {
           const ly = i * (el.h / rows) + (el.h / rows) / 2 + 4;
-          label(g, 14, ly, (el.text || "Item") + " " + (i + 1), "#4a4f59", 13, "start");
+          label(g, 14, ly, (el.text || "Item") + " " + (i + 1), ink(el, "#4a4f59"), 13, "start");
         }
       },
     },
@@ -314,7 +314,7 @@ window.APP_CONFIG = {
         items.forEach((it, i) => {
           const cx = (i + 0.5) * (el.w / n);
           circle(g, cx, el.h * 0.32, 8, i === 0 ? "#5b9dff" : "#b9bfca", "none");
-          label(g, cx, el.h * 0.78, it, i === 0 ? "#5b9dff" : "#8a8f99", 11, "middle");
+          label(g, cx, el.h * 0.78, it, ink(el, i === 0 ? "#5b9dff" : "#8a8f99"), 11, "middle");
         });
       },
     },
@@ -325,7 +325,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#c4c9d2", 16);
         rect(g, el.w / 2 - 18, 9, 36, 4, "#c4c9d2", op, "none", 2);   // drag handle / 拖拽条
-        label(g, 20, 42, el.text || "Sheet title", "#1d2330", 16, "start", 700);
+        label(g, 20, 42, el.text || "Sheet title", ink(el, "#1d2330"), 16, "start", 700);
       },
     },
     fab: {

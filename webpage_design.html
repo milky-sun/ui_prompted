@@ -251,7 +251,7 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 6);
-        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, "#1d2330", s, p.anchor); }
+        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, ink(el, "#1d2330"), s, p.anchor); }
       },
     },
     image: {
@@ -260,7 +260,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color || "#eef0f3", op, "#c4c9d2", 6);
         line(g, 0, 0, el.w, el.h, "#c4c9d2"); line(g, el.w, 0, 0, el.h, "#c4c9d2");
-        label(g, el.w / 2, el.h / 2 + 6, el.text || "🖼", "#8a8f99", 16, "middle");
+        label(g, el.w / 2, el.h / 2 + 6, el.text || "🖼", ink(el, "#8a8f99"), 16, "middle");
       },
     },
     icon: {
@@ -284,7 +284,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 6);
         const s = 15, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Button", "#1d2330", s, p.anchor, 600);
+        label(g, p.x, p.y, el.text || "Button", ink(el, "#1d2330"), s, p.anchor, 600);
       },
     },
     input: {
@@ -293,7 +293,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 4);
         const s = 14, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Input...", el.text ? "#444" : "#8a8f99", s, p.anchor);
+        label(g, p.x, p.y, el.text || "Input...", ink(el, el.text ? "#444" : "#8a8f99"), s, p.anchor);
       },
     },
     textarea: {
@@ -302,7 +302,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 4);
         const s = 14, p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Text...", el.text ? "#444" : "#8a8f99", s, p.anchor);
+        label(g, p.x, p.y, el.text || "Text...", ink(el, el.text ? "#444" : "#8a8f99"), s, p.anchor);
         // resize grip at bottom-right / 右下角拖拽纹
         line(g, el.w - 10, el.h - 3, el.w - 3, el.h - 10, "#9aa0ad");
         line(g, el.w - 6, el.h - 3, el.w - 3, el.h - 6, "#9aa0ad");
@@ -314,12 +314,12 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#ffffff" : el.color, op, "#e2e5ea", 0);
-        label(g, 20, el.h / 2 + 5, "◼ Logo", "#1d2330", 16, "start", 700);
+        label(g, 20, el.h / 2 + 5, "◼ Logo", ink(el, "#1d2330"), 16, "start", 700);
         const items = (el.text || "Menu").split(",").map(s => s.trim()).filter(Boolean);
         const n = Math.max(1, items.length);
         items.forEach((it, i) => {
           const cx = el.w * 0.45 + (i + 0.5) * (el.w * 0.52 / n);
-          label(g, cx, el.h / 2 + 5, it, "#4a4f59", 14, "middle");
+          label(g, cx, el.h / 2 + 5, it, ink(el, "#4a4f59"), 14, "middle");
         });
       },
     },
@@ -329,8 +329,8 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#eef2f8" : el.color, op, "none", 0);
-        label(g, el.w / 2, el.h / 2, el.text || "Hero headline", "#1d2330", 28, "middle", 700);
-        label(g, el.w / 2, el.h / 2 + 26, "Sub copy goes here", "#8a8f99", 14, "middle");
+        label(g, el.w / 2, el.h / 2, el.text || "Hero headline", ink(el, "#1d2330"), 28, "middle", 700);
+        label(g, el.w / 2, el.h / 2 + 26, "Sub copy goes here", ink(el, "#8a8f99"), 14, "middle");
       },
     },
     footer: {
@@ -339,7 +339,7 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#2b2f3a" : el.color, op, "none", 0);
-        label(g, el.w / 2, el.h / 2 + 5, el.text || "© 2026 Company", "#c4c9d2", 13, "middle");
+        label(g, el.w / 2, el.h / 2 + 5, el.text || "© 2026 Company", ink(el, "#c4c9d2"), 13, "middle");
       },
     },
     sidebar: {
@@ -352,7 +352,7 @@ window.APP_CONFIG = {
         items.forEach((it, i) => {
           const ly = 24 + i * 40;
           if (ly > el.h - 12) return;
-          label(g, 16, ly + 5, it, "#4a4f59", 14, "start");
+          label(g, 16, ly + 5, it, ink(el, "#4a4f59"), 14, "start");
           line(g, 8, ly + 20, el.w - 8, ly + 20, "#e3e3e3");
         });
       },
@@ -362,7 +362,7 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#fdfdfd" : el.color, op, "#c4c9d2", 4);
-        if (el.text) { const s = 13, p = textXY(el, s); label(g, p.x, p.y, el.text, "#8a8f99", s, p.anchor, 600); }
+        if (el.text) { const s = 13, p = textXY(el, s); label(g, p.x, p.y, el.text, ink(el, "#8a8f99"), s, p.anchor, 600); }
       },
     },
     card: {
@@ -371,7 +371,7 @@ window.APP_CONFIG = {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 2, 3, el.w, el.h, "#00000018", op, "none", 10);   // soft shadow / 阴影
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#ffffff" : el.color, op, "#e2e5ea", 10);
-        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, "#1d2330", s, p.anchor, 600); }
+        if (el.text) { const s = 14, p = textXY(el, s); label(g, p.x, p.y, el.text, ink(el, "#1d2330"), s, p.anchor, 600); }
       },
     },
     list: {
@@ -383,7 +383,7 @@ window.APP_CONFIG = {
         for (let i = 1; i < rows; i++) { const ly = i * (el.h / rows); line(g, 0, ly, el.w, ly, "#e3e3e3"); }
         for (let i = 0; i < rows; i++) {
           const ly = i * (el.h / rows) + (el.h / rows) / 2 + 4;
-          label(g, 14, ly, (el.text || "Item") + " " + (i + 1), "#4a4f59", 13, "start");
+          label(g, 14, ly, (el.text || "Item") + " " + (i + 1), ink(el, "#4a4f59"), 13, "start");
         }
       },
     },

@@ -363,8 +363,8 @@
         x: Math.max(0, Math.round(r.x)), y: Math.max(0, Math.round(r.y)),
         w: Math.max(2, Math.round(r.w)), h: Math.max(2, Math.round(r.h)),
         text: "", note: noteFor(node), textPos: null,
-        // frames keep the color behind them; controls stay white because their text is drawn dark
-        // 框沿用背后的颜色；控件保持白底，因为其文字固定为深色
+        // frames keep the color behind them; controls without a color of their own stay white
+        // 框沿用背后的颜色；没有自己底色的控件保持白底
         color: hasBg ? bg.hex : type === "rect" ? under : "#ffffff",
         opacity: round2(Math.min(1, (hasBg ? bg.a : 1) * (isNaN(elOp) ? 1 : elOp))),
         linkTo: null, ref: null, groupKey: groupKey || null,
@@ -559,8 +559,8 @@
           // 有底色/边框的文本叶保留框：rect + 文字
           const box = makeEl("rect", node, cs, r, groupKey, { text: textOf(node, 120), textPos: alignOf(cs) });
           if (parseInt(blend(parseColor(cs.backgroundColor), under).slice(3, 5), 16) < 110) {
-            // a rect draws dark text, unreadable on a dark box: put the text on top as its own element
-            // rect 内文字固定为深色，深底上看不清：文字另作一个元素
+            // a rect cannot keep the color of its text: on a dark box the text becomes its own element
+            // rect 不保存文字颜色：深底上的文字另作一个元素，以保留原来的颜色
             const t = Object.assign({}, box, { type: "text", color: fgColorOf(cs), opacity: 1 });
             box.text = ""; box.textPos = null;
             if (push(box)) push(t);

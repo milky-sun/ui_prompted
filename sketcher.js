@@ -22,8 +22,8 @@ const TYPES = Object.assign({
       const op = el.opacity != null ? el.opacity : 1;
       rect(g, 0, 0, el.w, el.h, el.color, op, "#3a3d47", 4);
       const s = 14, p = textXY(el, s);
-      label(g, p.x, p.y, el.text || "Option", "#444", s, p.anchor);
-      label(g, el.w - 12, el.h / 2 + 5, "▾", "#8a8f99", 14, "end");
+      label(g, p.x, p.y, el.text || "Option", ink(el, "#444"), s, p.anchor);
+      label(g, el.w - 12, el.h / 2 + 5, "▾", ink(el, "#8a8f99"), 14, "end");
     },
   },
   checkbox: {
@@ -54,7 +54,7 @@ const TYPES = Object.assign({
       const items = (el.text || "Tab").split(",").map(s => s.trim()).filter(Boolean);
       const tw = el.w / Math.max(1, items.length);
       items.forEach((it, i) => {
-        label(g, (i + 0.5) * tw, el.h / 2 + 5, it, i === 0 ? "#2563eb" : "#4a4f59", 14, "middle", i === 0 ? 600 : 400);
+        label(g, (i + 0.5) * tw, el.h / 2 + 5, it, ink(el, i === 0 ? "#2563eb" : "#4a4f59"), 14, "middle", i === 0 ? 600 : 400);
         if (i === 0) rect(g, 0, el.h - 3, tw, 3, "#2563eb", op, "none", 0);
       });
     },
@@ -66,8 +66,8 @@ const TYPES = Object.assign({
       const op = el.opacity != null ? el.opacity : 1;
       rect(g, 3, 5, el.w, el.h, "#00000030", op, "none", 12);
       rect(g, 0, 0, el.w, el.h, el.color, op, "#c4c9d2", 12);
-      label(g, 20, 34, el.text || "Dialog title", "#1d2330", 17, "start", 700);
-      label(g, el.w - 18, 32, "✕", "#8a8f99", 14, "end");
+      label(g, 20, 34, el.text || "Dialog title", ink(el, "#1d2330"), 17, "start", 700);
+      label(g, el.w - 18, 32, "✕", ink(el, "#8a8f99"), 14, "end");
       rect(g, 20, 54, el.w - 40, 8, "#e6e8ec", op, "none", 4);
       rect(g, 20, 72, (el.w - 40) * 0.6, 8, "#e6e8ec", op, "none", 4);
       rect(g, el.w - 184, el.h - 50, 76, 34, "#ffffff", op, "#c4c9d2", 6);
@@ -558,6 +558,23 @@ function buildMemo(m) {
   g.appendChild(corner);
   wrapText(g, 8, 18, m.text || "vibe...", w - 14, 13, "#5b4d12");
   return g;
+}
+
+// color for a text drawn on the element's own fill: the usual color, or white where white is easier to read
+// (a dark fill). The fill is taken as painted over white, like everywhere else.
+// 画在元素自身底色上的文字颜色：默认用 color；底色较深、白色更易读时用白色。半透明底按白底计算。
+function ink(el, color) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(el.color || "");
+  if (!m) return color;
+  const op = el.opacity != null ? el.opacity : 1;
+  const lum = (hex, a) => {        // relative luminance (WCAG) / 相对亮度
+    const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, "$&$&") : hex;
+    const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)) / 255)
+      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const fill = lum(m[0], op), own = lum(color, 1);
+  return 1.05 / fill > Math.max(fill, own) / Math.min(fill, own) ? "#ffffff" : color;
 }
 
 // ---- SVG helpers / SVG 辅助 ----

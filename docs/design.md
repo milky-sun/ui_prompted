@@ -85,12 +85,14 @@ The only place for design decisions and the data model. **Read it before changin
 | 表单 `getbootstrap.com` Checkout 示例 | 复选框/单选框的标签重复且重叠 | 标签归控件所有，框扩大到包含标签。控件不可见（自制开关）或标签较长、有自己的框、像卡片时，标签另作元素，控件文字为一个空格（不画）；标签里的其他控件与图片照常输出 |
 | 多个页面 | 长段落画成一行超大字；超过 12 层的内容无声消失 | `fitLabel()` 在框内换行（仅 webpage 页的 heading/text/link）；深度上限 40，超出进警告 |
 
-  已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件的文字颜色固定为深色，自带深色底时看不清（透明底按白底画）；超过 120 字的文字会截断；底图与渐变不导入。
+  已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；超过 120 字的文字会截断；底图与渐变不导入。
 
 ## 画布与编辑 / Canvas and editing
 
 - **视图模式 view modes**: `mode = visual | code | preview`，由 `body.mode-*` class 控制可见性。
 - **渲染**: SVG。元素层 `#elLayer` / 备忘层 `#memoLayer`（可折叠）/ 选中层 `#overlay`。
+- **底色上的文字颜色 text on a fill**: 画在 `el.color` 上的文字一律经 `ink(el, 默认色)`：白色比默认色更易读（深色底）时用白色，否则不变。PNG 走同一段绘制代码。新类型也要这样写（`tests/app.js` 会检查所有类型）。
+  Text drawn on the element's own fill goes through `ink(el, usual color)`: white where white is easier to read, unchanged otherwise. The test covers every type.
 - **画面尺寸 canvas size**: 每页独立 `canvasW/canvasH`，预设见 `CANVAS_PRESETS`，与 `<screen width height>` 联动。
 - **缩放 zoom**: `zoom` + `zoomFit`（默认自动适应）。`fitZoom()` 按 `#stage` 可用区域计算（上限 100%，不放大）。`applyZoom()` 只改 SVG width/height（viewBox 不变），故拖拽/落点的 `scale = rect.width/cw()` 自动跟随缩放，无需额外换算。右下角浮动 `#zoombar`：− / % 输入 / ＋ / 适应。`window resize` 时若 fit 则重算。
 - **小窗适配 small viewport**: 工具栏可折叠（`body.tb-collapsed` → 隐藏 `#toolbar`，显示细条 `#tbMini`，含 ☰ 展开 + 视图切换）。工具栏点击监听挂在 `document` 上，使折叠后的细条按钮也生效。
