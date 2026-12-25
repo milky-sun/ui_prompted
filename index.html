@@ -53,6 +53,9 @@
   .card .emoji { font-size: 30px; }
   .card b { font-size: 17px; }
   .card span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .card .saved { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+  .card .saved[hidden] { display: none; }
+  .card .saved b { display: block; color: var(--accent); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -63,12 +66,52 @@
       <span class="emoji">📱</span>
       <b>Mobile Design</b>
       <span>Sketch app screens for Android / iOS</span>
+      <span class="saved" data-keys="ui_prompted-project-v1 easy-xml-project-v1" hidden></span>
     </a>
     <a class="card" href="webpage_design.html">
       <span class="emoji">🖥️</span>
       <b>Webpage Design</b>
       <span>Sketch web pages and layouts — or import an existing site</span>
+      <span class="saved" data-keys="ui_prompted-web-project-v1" hidden></span>
     </a>
   </div>
+<script>
+"use strict";
+// Show what is saved behind each card. Read-only: never writes to localStorage.
+// 在卡片上显示已保存的内容。只读，绝不写入 localStorage。
+// data-keys = storeKey + storeKeyLegacy of the page's APP_CONFIG (tests/index.js checks that they match).
+function savedProject(keys) {
+  try {
+    for (const k of keys) { const raw = localStorage.getItem(k); if (raw) return JSON.parse(raw); }   // same order as load()
+  } catch (e) {}   // storage blocked or unreadable data: show nothing / 读不到就不显示
+  return null;
+}
+function savedSummary(project) {
+  const pages = project && Array.isArray(project.pages) ? project.pages.filter(Boolean) : [];
+  const count = (key) => pages.reduce((n, p) => n + (Array.isArray(p[key]) ? p[key].length : 0), 0);
+  const elements = count("elements"), memos = count("memos");
+  if (pages.length < 2 && !elements && !memos) return null;      // untouched blank project / 空白项目
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const names = pages.slice(0, 3).map(p => String(p.name || "Untitled")).join(", ");
+  return {
+    title: "Continue: " + names + (pages.length > 3 ? ", +" + (pages.length - 3) + " more" : ""),
+    detail: plural(pages.length, "page") + " · " + plural(elements, "element") + (memos ? " · " + plural(memos, "memo") : ""),
+  };
+}
+function showSaved() {
+  document.querySelectorAll(".saved").forEach(box => {
+    const s = savedSummary(savedProject(box.dataset.keys.split(" ")));
+    box.hidden = !s;
+    box.textContent = "";
+    if (!s) return;
+    const b = document.createElement("b");
+    b.textContent = s.title;                                     // textContent: page names are user text
+    box.append(b, s.detail);
+  });
+}
+showSaved();
+window.addEventListener("pageshow", showSaved);                  // coming back with the Back button / 后退返回时刷新
+window.addEventListener("storage", showSaved);                   // edited in another tab / 其他标签页有改动
+</script>
 </body>
 </html>

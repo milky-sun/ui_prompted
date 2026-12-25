@@ -13,7 +13,7 @@ The only place for design decisions and the data model. **Read it before changin
 
 - **形态**: 无构建，浏览器直接打开；多页 + 共享引擎（仍零依赖、离线、本地文件引用，无 CDN）。
   No build, open in browser; multi-page + shared engine (still zero-dep, offline, local file refs only, no CDN).
-  - `index.html` = 入口选择页（Mobile / Webpage 两卡片，自包含，不依赖共享文件）
+  - `index.html` = 入口选择页（Mobile / Webpage 两卡片，自包含，不依赖共享文件）。卡片显示已保存项目的页名、页数、元素数；**只读** localStorage，键写在 `data-keys`，改键时要同步（`tests/index.js` 会检查）
   - `mobile_design.html` = 手机端工具（Material 风控件）
   - `webpage_design.html` = 网页端工具（HTML 元素词汇 + Import HTML）
   - `sketcher.js` / `sketcher.css` = 共享引擎与样式；`agent_diff.js` / `agent_export.js` = 变更比较与 AI 导出（两页共用）；`html_import.js` = 网页导入（仅 webpage 页加载）

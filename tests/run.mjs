@@ -39,7 +39,7 @@ async function inBrowser(page, script) {
 let failed = 0;
 const show = (name, out) => { const f = out.filter(l => !l.startsWith("PASS")); failed += f.length + (out.length ? 0 : 1); console.log(`${name}: ${out.length - f.length} passed, ${f.length} failed`); f.forEach(l => console.log("  " + l)); };
 try {
-  const jobs = ["mobile_design", "webpage_design"].flatMap(p => ["app", "export", "edits"].map(s => [p, s]));
+  const jobs = ["mobile_design", "webpage_design"].flatMap(p => ["app", "export", "edits"].map(s => [p, s])).concat([["index", "index"]]);
   await Promise.all(jobs.map(async ([p, s]) => {
     const r = await inBrowser(p, s).catch(e => ({ out: ["FAIL " + e.message] })); show(`${p} ${s}`, r.out);
     if (p === "webpage_design" && s === "export") show("mcp", r.zip ? await testMcp(Buffer.from(r.zip, "base64"), TMP) : ["FAIL no package to test"]);

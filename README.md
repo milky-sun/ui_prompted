@@ -25,6 +25,9 @@ See [examples/](examples/) for complete workflows (sketch → agent → implemen
 直接在浏览器中打开 `index.html`，选择设计类型。无需安装、无需构建。
 Just open `index.html` in a browser and pick a design mode. No install, no build step.
 
+卡片上会显示已保存的草图（`Continue: …`），点击即可继续。
+Each card shows the sketch saved in this browser (`Continue: …`); click it to go on.
+
 ```
 open index.html
 ```
