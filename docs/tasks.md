@@ -28,7 +28,7 @@
 
 ### T-000004 Import HTML を実際のサイトで調整する
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 20
 - origin: `design`
