@@ -37,13 +37,14 @@
 
 ### T-000006 文書を tidy-docs で整理する
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 5
 - origin: `design`
 - body: tidy-docs skill で行う。CLAUDE.md は規則・設計決定・データ構造・教訓が 1 つに入って長いので、設計決定とデータ構造を docs/ の文書へ分けるかも含めて決める。気付いた点: 設計決定の「渲染」の行が 2 回ある。以前の経緯の記述（旧い接続方法・旧い UI の規則など）が残っている
 - acceptance: ①git ls-files '*.md' の全件（third_party/・reference/ の中身と skill を除く）が docs/README.md から辿れ、文書内のリンク切れが 0 件 ②同じ事実の重複と矛盾の一覧を user に見せ、全件に直した・残した理由が付いている ③CLAUDE.md の規則が 1 つも失われていない（消した行の差分で確かめる） ④ledger.py check が通る
 - SoT: docs/README.md
+- result 2026-12-25: 別の agent の判定で①〜④すべて合格（1 回目は②の漏れ 3 件で不合格、直して合格）。①*.md 28 件・相対リンク 49 件で切れは 0 ②一覧 14 件すべてに扱いと理由がある（pending-decision/report-T-000006-1.md）③失われた規則は 0 ④違反 0
 
 ### T-000010 残っている alert/prompt/confirm を、画面を止めない操作に替える
 
