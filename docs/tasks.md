@@ -170,7 +170,7 @@
 
 ### T-000023 組の要素が交互に並ぶとき、Apply と Markdown で重なり順が変わる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 90
 - parent: `T-000012`
@@ -178,6 +178,7 @@
 - body: buildMarkdown が組の要素を最初の 1 つの位置にまとめて書く。取り込みは幅優先なので、2 つの section の要素が交互に並び、読み戻すと順が変わる。前の section のボタンが次の section の底に隠れる（編集せずに Apply しただけで PNG が 10,101 画素変わった）。間に別の要素を挟んだ手作業の組でも起きる
 - acceptance: 2 つの section が交互に並び、ボタンが次の section に重なるページを取り込み、往復の後も要素の順・組・画像が変わらない。連続した組の書き方は今までどおり <group>。以前の Markdown も読める。tests のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: commit 126485b。Markdown は要素の順を変えずに書き、間に別の要素が入る組だけを同じ id の <group> に分けて書く。2 つの section が交互に並ぶ取り込みで、Apply の後も順・組・PNG が同じ（変更前のコードでは変わった）。別の agent の判定で全節を満たす、写しを 6 通り壊して 5 通りが赤（説明の 1 行を消しても赤にならない）。node tests/run.mjs は失敗 0
 
 ### T-000024 特殊な文字・注釈の改行・長い題名で、往復や package の内容が変わる
 
