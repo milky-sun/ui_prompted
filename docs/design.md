@@ -82,7 +82,7 @@ The only place for design decisions and the data model. **Read it before changin
 | 同上 | 带下划线的标题、标签栏变成框 | 三边以上可见才算框；单条上/下边框 → `divider`；内阴影不算框；与背后同色的底色不算框 |
 | 技术文档 `docs.python.org/3/library/json.html` | 深色页面没有底色，浅色文字看不见；代码框内深底深字；`Theme` 与下拉框并成一段文字 | 页面底色作为最底层 rect；深底文字另作元素；含控件的行不算文本叶 |
 | 价格页 `getbootstrap.com` Pricing 示例 | 行标题混入表格列名；SVG logo 丢失；居中文字靠左 | 列名只取首行；内联 `svg` 的标签名是小写，48px 以下 → `icon`；`text-align` → `textPos` |
-| 表单 `getbootstrap.com` Checkout 示例 | 复选框/单选框的标签重复且重叠 | 标签归控件所有，框扩大到包含标签。控件不可见（自制开关）或标签像卡片时不适用；标签里的其他控件与图片照常输出 |
+| 表单 `getbootstrap.com` Checkout 示例 | 复选框/单选框的标签重复且重叠 | 标签归控件所有，框扩大到包含标签。控件不可见（自制开关）或标签较长、有自己的框、像卡片时，标签另作元素，控件文字为一个空格（不画）；标签里的其他控件与图片照常输出 |
 | 多个页面 | 长段落画成一行超大字；超过 12 层的内容无声消失 | `fitLabel()` 在框内换行（仅 webpage 页的 heading/text/link）；深度上限 40，超出进警告 |
 
   已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件的文字颜色固定为深色，自带深色底时看不清（透明底按白底画）；超过 120 字的文字会截断；底图与渐变不导入。

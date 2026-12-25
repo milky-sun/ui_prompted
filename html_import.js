@@ -274,7 +274,7 @@
   const H_ANY = "h1, h2, h3, h4, h5, h6";
 
   function isShown(node) {
-    if (!node.getClientRects().length) return false;
+    if (!node.getClientRects().length) return node.ownerDocument.defaultView.getComputedStyle(node).display === "contents";
     return !node.checkVisibility || node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   }
 
@@ -304,6 +304,15 @@
 
   const EMBEDS = "input:not([type=hidden]), select, textarea, button, iframe, video, canvas, table";
   const MEDIA = "img, svg";
+  // hidden by clipping ("visually hidden") although it has a size / 有尺寸但被裁剪隐藏
+  function isClipped(cs) {
+    return (/^(absolute|fixed)$/.test(cs.position) && /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(cs.clip)) || /^inset\((50|100)%/.test(cs.clipPath);
+  }
+  // text with inline markup and controls only, no blocks / 只有行内标记和控件，没有块级内容
+  function isInlineFlow(node) {
+    return [...node.querySelectorAll("*")].every(c => INLINE_TAGS.has(c.tagName) || SKIP_TAGS.has(c.tagName) ||
+      c.matches(EMBEDS + ", " + MEDIA + ", input") || c.closest("svg, select, button, table"));
+  }
 
   // text of a label without the controls inside it / 标签文字，不含其中的控件
   function labelText(lb) {
@@ -334,7 +343,10 @@
     const sx = win.scrollX || 0, sy = win.scrollY || 0;
 
     const rectOf = (node) => {
-      const r = node.getBoundingClientRect();
+      let r = node.getBoundingClientRect();
+      if (!r.width && !r.height && win.getComputedStyle(node).display === "contents") {   // no box of its own
+        const range = doc.createRange(); range.selectNodeContents(node); r = range.getBoundingClientRect();
+      }
       return { x: r.left + sx, y: r.top + sy, w: r.width, h: r.height };
     };
     const push = (el) => {
@@ -396,12 +408,19 @@
     const claimed = new Map();        // label → its control
     doc.querySelectorAll("input[type=checkbox], input[type=radio]").forEach(n => {
       const q = n.getBoundingClientRect();          // visually hidden (custom toggle): the label stands alone
-      if (q.width * q.height < 16 || !isShown(n) || parseFloat(win.getComputedStyle(n).opacity) === 0) return;
+      const ncs = win.getComputedStyle(n);
+      if (q.width * q.height < 16 || !isShown(n) || parseFloat(ncs.opacity) === 0 || isClipped(ncs)) return;
       for (const lb of n.labels || []) {
-        // a card-like label is content of its own / 卡片式标签本身就是内容
-        if (labelText(lb).length <= 120 && !lb.querySelector("h1, h2, h3, h4, h5, h6, p, ul, ol")) claimed.set(lb, n);
+        // long, styled or card-like labels are content of their own / 长标签、有样式的框、卡片式标签本身就是内容
+        const lcs = win.getComputedStyle(lb);
+        if (labelText(lb).length <= 120 && isInlineFlow(lb) && !bgVisible(lcs) && !borderVisible(lcs) && !shadowVisible(lcs)) claimed.set(lb, n);
       }
     });
+    // " " = drawn without text: the label is an element of its own / 空格 = 不画文字，标签另有元素
+    const checkText = (node) => {
+      const lb = (node.labels || [])[0];
+      return lb && !claimed.has(lb) && isShown(lb) && !isClipped(win.getComputedStyle(lb)) ? " " : labelForControl(node, doc);
+    };
     const checkRect = (node, r) => {
       let x1 = r.x + r.w, y0 = r.y, y1 = r.y + r.h;
       for (const lb of node.labels || []) {
@@ -421,16 +440,17 @@
     while (queue.length) {
       const { node, depth, groupKey, bg } = queue.shift();
       under = bg;
-      if (depth > MAX_DEPTH) { tooDeep++; continue; }
       if (node.nodeType !== 1 || SKIP_TAGS.has(node.tagName)) continue;
       visited++;
       const cs = win.getComputedStyle(node);
       const r = rectOf(node);
       if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) continue;
+      if (isClipped(cs)) continue;
       if (r.w < 2 && r.h < 2) continue;
       if (r.y >= maxY - 2) continue;            // below the cut line / 超出画布截断线
       if (r.w * r.h < 16 && !node.children.length) continue;   // tiny leaf / 极小元素
       const tag = node.tagName.toUpperCase();   // inline <svg> keeps lower case / 内联 svg 的标签名是小写
+      if (depth > MAX_DEPTH) { if (textOf(node, 9) || node.matches(EMBEDS + ", " + MEDIA) || node.querySelector(EMBEDS + ", " + MEDIA)) tooDeep++; continue; }
       if (claimed.has(node)) {
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {     // the control itself and anything else in the label
           if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
@@ -464,8 +484,8 @@
         const it = (node.getAttribute("type") || "text").toLowerCase();
         if (it === "hidden") continue;
         if (["button", "submit", "reset"].includes(it)) { push(makeEl("button", node, cs, r, groupKey, { text: node.value || "Button" })); continue; }
-        if (it === "checkbox") { push(makeEl("checkbox", node, cs, checkRect(node, r), groupKey, { text: labelForControl(node, doc) })); continue; }
-        if (it === "radio") { push(makeEl("radio", node, cs, checkRect(node, r), groupKey, { text: labelForControl(node, doc) })); continue; }
+        if (it === "checkbox") { push(makeEl("checkbox", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
+        if (it === "radio") { push(makeEl("radio", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "range") { push(makeEl("divider", node, cs, r, groupKey, { note: "input.range" })); continue; }
         push(makeEl("input", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || node.value || "" }));
         continue;
@@ -538,7 +558,7 @@
           // a boxy text leaf keeps its box: rect with the text inside
           // 有底色/边框的文本叶保留框：rect + 文字
           const box = makeEl("rect", node, cs, r, groupKey, { text: textOf(node, 120), textPos: alignOf(cs) });
-          if (parseInt(box.color.slice(3, 5), 16) < 110) {
+          if (parseInt(blend(parseColor(cs.backgroundColor), under).slice(3, 5), 16) < 110) {
             // a rect draws dark text, unreadable on a dark box: put the text on top as its own element
             // rect 内文字固定为深色，深底上看不清：文字另作一个元素
             const t = Object.assign({}, box, { type: "text", color: fgColorOf(cs), opacity: 1 });
@@ -574,6 +594,26 @@
       pushLines(node, cs, r, gk);
       if (out.length >= maxElements) { truncated = true; continue; }
       const inner = blend(parseColor(cs.backgroundColor), bg);
+      // a wrapped sentence with a control in it stays one text; its pieces would overlap
+      // 含控件的多行句子保持为一段文字，拆开会互相重叠
+      const runs = [...node.childNodes].filter(c => c.nodeType === 3 && HAS_WORD.test(c.data));
+      const linesOf = (t) => { const g = doc.createRange(); g.selectNodeContents(t); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; };
+      if (isInlineFlow(node) && runs.some(t => linesOf(t) > 1)) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const tw = doc.createTreeWalker(node, 4);           // text nodes
+        for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+          if (!HAS_WORD.test(t.data) || t.parentElement.closest("select, button, textarea, svg, table") || !isShown(t.parentElement)) continue;
+          const g = doc.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect();
+          x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
+        }
+        const t = labelText(node);
+        push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
+          { text: t.length > 120 ? t.slice(0, 119) + "…" : t, color: fgColorOf(cs), opacity: 1 }));
+        node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
+          if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey: gk, bg: inner });
+        });
+        continue;
+      }
       for (const c of node.childNodes) {
         if (c.nodeType === 1) queue.push({ node: c, depth: depth + 1, groupKey: gk, bg: inner });
         // text directly inside a container, next to other elements / 容器里与其他元素并列的文字
