@@ -156,7 +156,7 @@
 
 ### T-000022 取り込むページの測定で、外部へ読みに行かない
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 80
 - parent: `T-000012`
@@ -164,5 +164,6 @@
 - body: T-000012 のメモにある未確認の点。測定用の iframe は script と img の src を外すが、CSS の @import・url()、poster、preload、meta refresh などは残る。外部へ読みに行くなら、前提の「ネットワークを使わない」に反し、どのページを取り込んだかが相手に伝わる
 - acceptance: 外部を指す参照（CSS の @import と url()、フォント、poster、preload、refresh、picture、svg の image、iframe）を持つページを取り込んでも要求が 1 件も出ないことを、要求を記録する手元のサーバーを使うテストが確かめる。同じページを取り込みでなく普通に開くと要求が記録されることも確かめる。node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit 36391b0。変更前は、取り込むだけで外部への要求が出ていた（@import・背景・poster・preload・動画・音声・picture など）。測定用の文書に CSP を付け、data: 以外の読み込みをすべて止めた。手元のサーバーで 0 件を確認し、同じページを普通に開くと 18 件記録された。別の agent の判定で全節を満たす。写しを 6 通り壊して 5 通りが赤（link と meta http-equiv の削除だけは、外しても赤にならない）。node tests/run.mjs は失敗 0
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
