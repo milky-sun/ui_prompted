@@ -74,7 +74,7 @@
 
 ### T-000015 白い文字の色が、Markdown と ui.json で「指定なし」になる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 30
 - parent: `T-000012`
