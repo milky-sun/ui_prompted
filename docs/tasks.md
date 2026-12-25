@@ -37,7 +37,7 @@
 
 ### T-000006 文書を tidy-docs で整理する
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 5
 - origin: `design`
