@@ -66,6 +66,9 @@ try{
    const st=()=>[project.pages.map(p=>[p.name,p.isHome]),project.pages[1].elements.map(e=>e.linkTo&&pageNameById(e.linkTo))], before=st(); setMode("code"); const done=applyCode(); setMode("visual");
    ok(`title ${JSON.stringify(title)}${home?" as home":""}: name and link survive Apply`,done&&before[0][1][0]===name&&before[1].includes(name+"_iframe")&&JSON.stringify(st())===JSON.stringify(before),[before,st()]);}}
  {freshProject(); migrate(); project=parseMarkdown(buildMarkdown().replace("## Home (entry point)","## Start (entry point)")); ok("a heading edited by hand renames the page",project.pages[0].name==="Start"&&project.pages[0].isHome,project.pages[0].name);}
+ // a password in the page is not taken over
+ {res=await load("<label>Key <input type=password value=s3cretA></label><input type=PassWord value=s3cretB><p>Pw <input type=password placeholder=Password value=s3cretC></p><input value=visible><iframe srcdoc='<input type=password value=s3cretD>' width=300 height=200></iframe>"); freshProject(); migrate(); applyHtmlImport(res);
+  const all=JSON.stringify(res)+JSON.stringify(project)+buildMarkdown()+JSON.stringify(buildAgentExport()), inputs=project.pages.flatMap(p=>p.elements).filter(e=>e.type==="input").map(e=>e.text); ok("password values are not imported",!/s3cret/.test(all)&&inputs.length===5&&inputs.filter(t=>t==="").length===3&&inputs.includes("Password")&&inputs.includes("visible"),inputs);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");

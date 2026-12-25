@@ -490,7 +490,10 @@
         if (it === "checkbox") { push(makeEl("checkbox", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "radio") { push(makeEl("radio", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "range") { push(makeEl("divider", node, cs, r, groupKey, { note: "input.range" })); continue; }
-        push(makeEl("input", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || node.value || "" }));
+        // a password is never taken over: it would stay in the saved project and in every export
+        // 不带入密码：否则会留在保存的项目和所有导出里
+        const value = it === "password" ? "" : node.value;
+        push(makeEl("input", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || value || "" }));
         continue;
       }
       if (tag === "TEXTAREA") { push(makeEl("textarea", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || "" })); continue; }

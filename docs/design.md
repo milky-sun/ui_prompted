@@ -70,7 +70,7 @@ The only place for design decisions and the data model. **Read it before changin
 ## 导入网页 / Import HTML
 
 - **Import HTML（webpage 页）**: `html_import.js` 把现有网站**拍平**成草图元素（与 flattenInclude 同思想：一次性转换、转完即普通元素）。
-  - **永远去脚本**（动态部分只取静态标记）；**图片只留框**（去掉 src，保留尺寸属性）；CSS 内联进文档用于布局测量（@import 一层）。
+  - **永远去脚本**（动态部分只取静态标记）；**图片只留框**（去掉 src，保留尺寸属性）；CSS 内联进文档用于布局测量（@import 一层）；密码框的 `value` 不带入。
   - 测量：隐藏 iframe（`sandbox="allow-same-origin"`，宽=目标画布宽 → 座标 1:1）+ **同步 `document.write`**。
     **教训**：重复 srcdoc 导航的 onload 在 headless/后台不可靠；rAF 也可能不触发 → `nextFrame()` 带 setTimeout 兜底（`getBoundingClientRect` 本身强制同步回流，安全）。
   - 映射：广度优先（截断保浅层），上限 300 元素、深度 40（超出会进警告）；表单控件/媒体/hr/table 为叶；nav/fixed-top→`navbar`、footer→`footer`（在文本叶规则**之前**判，否则纯内联链接的 nav 会被当成一行文本）；有底色/边框的文本叶 → rect+text（保框，深底时文字另作元素）；区块级容器发 groupKey（宿主重映射成真 groupId）。
