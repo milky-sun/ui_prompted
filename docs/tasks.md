@@ -14,7 +14,7 @@
 
 ### T-000010 残っている alert/prompt/confirm を、画面を止めない操作に替える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 43
 - origin: `found`
