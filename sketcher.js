@@ -140,6 +140,11 @@ function cutText(s, max) {
   return out + "…";
 }
 
+// Characters that XML does not allow (control characters, half of an emoji). One of them makes the PNG and
+// Apply fail, and nobody can see them: they are dropped where text enters the design and where it is written.
+// XML 不允许的字符（控制字符、半个 emoji）：看不见，却会让 PNG 和 Apply 失败，所以在进入设计和写出时去掉。
+function xmlSafe(s) { return String(s == null ? "" : s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|\p{Cs}/gu, ""); }
+
 // ---- ID / 唯一ID ----
 function nextId(prefix) {
   project.seq = (project.seq || 0) + 1;
@@ -270,7 +275,9 @@ function migrate() {
     if (!p.canvasW) p.canvasW = CFG.defaultCanvas.w;
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
-    (p.elements || []).forEach(e => { if (e.note == null) e.note = ""; if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
+    p.name = xmlSafe(p.name);
+    p.memos.forEach(m => { m.text = xmlSafe(m.text); });
+    (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
   });
 }
@@ -1552,7 +1559,9 @@ function download(blob, filename) {
 // Markdown <-> model / Markdown 与模型互转
 // ====================================================================
 function pageNameById(id) { const p = project.pages.find(x => x.id === id); return p ? p.name : "?"; }
-function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+// line breaks and tabs are written as references, otherwise an XML parser turns them into spaces
+// 换行和制表符写成字符引用，否则解析后会变成空格
+function esc(s) { return xmlSafe(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\t\n\r]/g, c => `&#${c.charCodeAt(0)};`); }
 function r(n) { return Math.round(n); }
 
 // Is the color part of the design? White means "never set" for types without a color of their own (several draw
@@ -1568,7 +1577,7 @@ function emitEl(el, ind) {
   let s = "";
   // the note is a comment above the element; "--" is not allowed in a comment, such a note becomes an attribute
   // 注释写在元素上方；XML 注释里不能有 "--"，这时改写为 note 属性
-  const note = (el.note || "").replace(/\r?\n/g, " ").trim(), asAttr = note.includes("--");
+  const note = xmlSafe(el.note).replace(/\r?\n/g, " ").trim(), asAttr = note.includes("--");
   if (note && !asAttr) s += `${ind}<!-- ${note} -->\n`;
   let attrs;
   const nm = `name="${esc(el.name)}"`;
@@ -1627,13 +1636,13 @@ function buildMarkdown() {
 
     if (p.memos.length) {
       md += `### 💭 Vibe Memos\n`;
-      p.memos.forEach(m => { md += `- \`@(${r(m.x)},${r(m.y)})\` ${(m.text || "").replace(/\n/g, " ").trim() || "(empty)"}\n`; });
+      p.memos.forEach(m => { md += `- \`@(${r(m.x)},${r(m.y)})\` ${xmlSafe(m.text).replace(/\n/g, " ").trim() || "(empty)"}\n`; });
       md += "\n";
     }
     const links = p.elements.filter(e => e.linkTo);
     if (links.length) {
       md += `### 🔗 Links\n`;
-      links.forEach(e => { md += `- **${e.type}** \`${e.name}\`${e.text ? ` "${e.text}"` : ""} → **${pageNameById(e.linkTo)}**\n`; });
+      links.forEach(e => { md += `- **${e.type}** \`${e.name}\`${e.text ? ` "${xmlSafe(e.text).replace(/\s+/g, " ")}"` : ""} → **${pageNameById(e.linkTo)}**\n`; });
       md += "\n";
     }
   });
@@ -1663,7 +1672,9 @@ function parseMarkdown(md) {
     const bodyTxt = nl >= 0 ? part.slice(nl + 1) : "";
     const page = { id: id("p"), name: header || ("Page " + n), isHome: false, elements: [], memos: [], canvasW: CFG.defaultCanvas.w, canvasH: CFG.defaultCanvas.h };
 
-    const xmlM = bodyTxt.match(/```xml\s*([\s\S]*?)```/);
+    // the block ends at a line that starts with ```; the same characters inside a line are part of a text
+    // 代码块在以 ``` 开头的行结束；行内的 ``` 是文字的一部分（后一种写法用于手写的单行块）
+    const xmlM = bodyTxt.match(/```xml\s*([\s\S]*?)\n {0,3}```/) || bodyTxt.match(/```xml\s*([\s\S]*?)```/);
     if (xmlM) parseScreen(xmlM[1], page, id, linkFix, refFix);
 
     const memoM = bodyTxt.match(/###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$)/);
@@ -1694,7 +1705,7 @@ function parseMarkdown(md) {
 function parseScreen(xml, page, id, linkFix, refFix) {
   // tolerate a bare & (hand-written or older exports); comments are left alone, & is plain text there
   // 容忍裸 &（手写或旧导出）；注释里的 & 本来就是普通文字，不动
-  xml = xml.replace(/<!--[\s\S]*?-->|&(?!(?:#\d+|#x[\da-f]+|amp|lt|gt|quot|apos);)/gi, m => m === "&" ? "&amp;" : m);
+  xml = xmlSafe(xml).replace(/<!--[\s\S]*?-->|&(?!(?:#\d+|#x[\da-f]+|amp|lt|gt|quot|apos);)/gi, m => m === "&" ? "&amp;" : m);
   const doc = new DOMParser().parseFromString("<root>" + xml + "</root>", "application/xml");
   if (doc.querySelector("parsererror")) throw new Error("XML parse error in " + page.name);
   const screen = doc.querySelector("screen") || doc.documentElement;

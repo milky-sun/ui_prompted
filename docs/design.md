@@ -43,7 +43,8 @@ The only place for design decisions and the data model. **Read it before changin
 - **输出**: Markdown 容器 + XML 风结构 + Vibe Memos + Links。
 - **不用控制注释**: `target` 与入口写成**可读平文行**：`> Target: X` 和 `> Entry point (first screen shown on app launch): \`Name\``，解析器从这两行读取（仍能读旧导出的 `[TARGET:]/[HOME:]`）。
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
-- **XML 转义**: `esc()` 转义 `& < > "`；解析时容忍裸 `&`（旧导出/手写）。
+- **XML 转义**: `esc()` 转义 `& < > "`，换行和制表符写成 `&#10;` 等；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
+  `xmlSafe()` drops characters that XML does not allow, on import, in `migrate()` and in every output. The xml block ends at a line that starts with the fence; backticks inside a line are text.
 - **Code 视图**: 可编辑的 Markdown+XML，`buildMarkdown()` 生成、`parseMarkdown()` 解析回模型（双向）。"应用 Apply" 显式回写；解析失败则留在 code 模式并 toast 报错。设计变化时 `render()` 会刷新 Code 视图，有未应用的编辑时除外（Import HTML 先应用这些编辑再导入；代码有错则不导入）。
   `render()` refreshes the Code view when the design changes, except over unapplied edits (Import HTML applies them first, and imports nothing if they do not parse).
 - **切字符串 cutting text**: 截断用 `cutText()`，逐字处理用 `graphemes()`（`sketcher.js`）。按下标切会把 emoji 切成半个，PNG 与 Apply 都会失败。

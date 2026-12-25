@@ -511,7 +511,7 @@ window.APP_CONFIG = {
       pg.elements.forEach(e => {
         const el = {
           id: nextId("e"), type: e.type, x: e.x, y: e.y, w: e.w, h: e.h,
-          text: e.text || "", note: e.note || "", textPos: e.textPos || null,
+          text: xmlSafe(e.text), note: xmlSafe(e.note), textPos: e.textPos || null,
           color: e.color || "#ffffff", opacity: e.opacity != null ? e.opacity : 1,
           linkTo: null, ref: null, states: [],
           groupId: e.groupKey ? (gmap[e.groupKey] || (gmap[e.groupKey] = nextId("g"))) : null,

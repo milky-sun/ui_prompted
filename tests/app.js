@@ -122,6 +122,15 @@ try{
   project=parseMarkdown(md); migrate(); ok("notes: Markdown round trip",JSON.stringify(got())===JSON.stringify(notes),got()); ok("notes: a second round trip is the same",buildMarkdown()===md);
   ok("notes: a plain one is still a comment",md.includes("<!-- plain -->")&&md.includes("<!-- R&D -->"));
   project=parseMarkdown('## A\n```xml\n<screen><!-- old & note --><text name="t" text="a & b"/></screen>\n```'); migrate(); ok("bare & in older Markdown is still read",got()[0]==="old & note"&&activePage().elements[0].text==="a & b",activePage().elements[0]);}
+ // backticks, line breaks and control characters in a text
+ {freshProject(); migrate(); const pg=activePage(), f="```", T=["a "+f+" b",f,f+"xml <x/> "+f,"two\nlines\tand a tab\n"+f+"\n## not a page","bell\x07 nul\x00 esc\x1b[1m\ufffe half\ud83d emoji \u{1F600}"], clean=T.map(t=>t.replace(/[\x00-\x08\x1b\ufffe]|\ud83d(?![\udc00-\udfff])/g,""));
+  T.forEach((t,i)=>{addElement("text",100,40+i*20); const e=pg.elements.at(-1); e.text=t; e.note=f+" note "+f+(i>3?"\x07":""); e.linkTo=i===3?pg.id:null;}); pg.memos.push({id:nextId("m"),x:5,y:5,w:180,h:70,text:f+" memo\x07"});
+  const got=()=>activePage().elements.map(e=>e.text), ui=()=>AgentDiff.flatten(buildAgentExport().pages[0].elements).map(n=>n.text); const png=await pagePng(pg,true); ok("odd characters: PNG is made",png.size>1000);
+  ok("odd characters: ui.json holds the cleaned text",JSON.stringify(ui())===JSON.stringify(clean),ui());
+  setMode("code"); const applied=applyCode(); setMode("visual"); ok("odd characters: Apply works and keeps the texts",applied&&project.pages.length===1&&JSON.stringify(got())===JSON.stringify(clean),[applied,got()]);
+  ok("odd characters: notes and memos come back",activePage().elements.every(e=>e.note===f+" note "+f)&&activePage().memos.length===1&&activePage().memos[0].text===f+" memo",[activePage().elements.map(e=>e.note),activePage().memos]);
+  project={pages:[{id:"p1",name:"Old\x01",isHome:true,elements:[{id:"e1",type:"text",x:1,y:1,w:9,h:9,text:"x\x02y\ud83d"}]}],activePageId:"p1",seq:1}; migrate(); ok("odd characters: stored data is cleaned when it is loaded",project.pages[0].name==="Old"&&got()[0]==="xy",project.pages[0]);
+  project=parseMarkdown('## A\n'+f+'xml\n<screen><text name="t" text="one line"/></screen>'+f+'\n'); migrate(); ok("hand-written block closed on the same line is still read",got()[0]==="one line");}
  // HTML import
  if(window.HtmlImport){const f=new File(['<html><body><nav><a href=#>A</a><a href=#>B</a></nav><h1>Hi</h1><form><input placeholder=x><select><option>o</option></select><input type=checkbox><button>Go</button></form></body></html>'],"a.html",{type:"text/html"});
   freshProject(); const res=await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f}); applyHtmlImport(res); ok("html import names",activePage().elements.length>=5&&uniq(activePage())&&activePage().elements.every(e=>Array.isArray(e.states)),activePage().elements);}

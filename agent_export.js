@@ -17,8 +17,8 @@ const FLOATING_TYPES = new Set(["fab", "toast", "dialog", "sheet"]);
 // ---- structure tree / 结构树 ----
 function agentNode(el) {
   const n = { id: el.id, name: el.name, type: el.type, constraint: el.constraint === "fixed" ? "fixed" : "flexible" };
-  if (el.text) n.text = el.text;
-  if (el.note && el.note.trim()) n.intent = el.note.trim();
+  if (el.text) n.text = xmlSafe(el.text);
+  if (el.note && el.note.trim()) n.intent = xmlSafe(el.note).trim();
   if (el.states && el.states.length) n.states = el.states.slice();
   if (el.linkTo) n.linkTo = pageNameById(el.linkTo);
   if (el.type === "include") n.includes = el.ref ? pageNameById(el.ref) : null;
@@ -97,7 +97,7 @@ function buildAgentExport(files) {
     pages: project.pages.map(p => {
       const pg = { id: p.id, name: p.name, canvas: { w: p.canvasW, h: p.canvasH } };
       if (files) pg.screenshots = { clean: `screens/${files.get(p.id)}.png`, labeled: `screens/${files.get(p.id)}.labeled.png` };
-      if (p.memos.length) pg.memos = p.memos.map(m => ({ id: m.id, x: r(m.x), y: r(m.y), text: m.text || "" }));
+      if (p.memos.length) pg.memos = p.memos.map(m => ({ id: m.id, x: r(m.x), y: r(m.y), text: xmlSafe(m.text) }));
       pg.elements = agentTree(p);
       return pg;
     }),
@@ -198,7 +198,7 @@ function pageSvg(page, labeled) {
 }
 function pagePng(page, labeled) {
   return new Promise((resolve, reject) => {
-    const src = new XMLSerializer().serializeToString(pageSvg(page, labeled));
+    const src = xmlSafe(new XMLSerializer().serializeToString(pageSvg(page, labeled)));
     const scale = Math.min(2, 4096 / Math.max(page.canvasW, page.canvasH));
     const img = new Image();
     img.onload = () => {
