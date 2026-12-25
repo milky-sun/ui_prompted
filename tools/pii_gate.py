@@ -16,10 +16,10 @@ refuses to commit while the git hooks are missing or switched off. It guards aga
 It covers only the project it lies in. The names come from .pii-names.ini in the project folder, which git must
 never contain. Found values are never printed, only the place and the kind.
 Two grades. Stopped: everything in the list (names, hosts, IP addresses), home folders of the user of this machine,
-secrets, MAC addresses. Only reported: other IP addresses and other home folders, because ordinary code is full of them.
+secrets, MAC addresses. The address of this repo itself (owner/repo of origin) is allowed. Only reported: other IP addresses and other home folders, because ordinary code is full of them.
 The user of this machine is the login name, and each `git config pii.user NAME` (kept in .git/config, never in a file).
 Only new lines are checked, so old text does not block work. Not checked: files git ignores, and external code in
-third_party/ (only its README.md is). A file that is not text is named in a report. PR texts are checked when they are
+third_party/ (only its README.md is), and binary files (archives, databases): those are named in a report. PR texts are checked when they are
 in the command or in a file it names; a web page or another program that sends text is not seen.
 In a git worktree the list of the main folder counts.
 What `setup.py --check` says about this machine and the user accepts: `git config --add pii.accept gitleaks` (or hooks).
@@ -72,7 +72,8 @@ NOBODY = {"shared", "root", "runner", "user", "username", "name", "you", "me", "
 FOREIGN_HOME = re.compile(r"(?:(?<=://)|(?<=://file)|(?<![\w./~])|(?<=[A-Za-z]:))[/\\]+(?:mnt/[a-z]/)?(?:Users|home)[/\\]+([A-Za-z0-9_][\w.-]*)[/\\]")
 SECRET_FILE = re.compile(r"(?:^|/)\.secret/|(?:^|/)(?:\.env(?:\.(?!example$|sample$|template$|dist$)[^/]*)?|[^/]+\.(?:pem|key|p12|pfx)|id_(?:rsa|dsa|ecdsa|ed25519)"
                          r"|\.netrc|\.pgpass)$", re.I)
-URL_LOGIN = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/:@]*):([^\s/@]+)@", re.I)
+URL_LOGIN = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/:@]*):([^\s/@]+)@([\w.-]*)", re.I)
+EXAMPLE_HOST = re.compile(r"(?:^|\.)(?:example(?:\.(?:com|net|org))?|test|invalid)$", re.I)  # reserved for documents and tests
 PLACEHOLDER = re.compile(r"[<${*%]|x+$|(?:pass|password|pw|secret|changeme|example)$", re.I)
 NOTES = []  # what is reported without stopping
 PLACE_FOR_SECRETS = re.compile(r"(?:\.secret/|(?:.*/)?\.env(?:\.[^/]*)?$)")  # git ignores these; if one is added all the same, the commit stops
@@ -144,6 +145,9 @@ class Rules:
                 lines = f.read().splitlines()
         except FileNotFoundError:
             self.missing, lines = True, []
+        own = re.search(r"[/:]([^/:]+/[^/]+?)(?:\.git)?/?$", git("config", "--get", "remote.origin.url").stdout.decode("utf-8", "replace").strip())
+        if own:  # the address of this repo itself may be written: owner/repo
+            self.allow.append(re.compile(r"(?<![\w.-])%s(?![\w-])" % re.escape(own.group(1)), re.I))
         section = None
         for n, line in enumerate(lines, 1):
             full = line.strip()
@@ -201,7 +205,7 @@ class Rules:
             found.add(MY_HOME)
         if TAILNET.search(text):
             found.add("tailnet name")
-        if SECRET.search(text) or any(not PLACEHOLDER.match(m.group(2)) and m.group(1) != m.group(2) for m in URL_LOGIN.finditer(text)):
+        if SECRET.search(text) or any(login_in_url(m) for m in URL_LOGIN.finditer(text)):
             found.add("secret")
         if where and not found:
             if any(bad_v4(m.group(0), text[:m.start()]) for m in V4.finditer(text)) or any(bad_v6(m.group(0)) for m in V6.finditer(text)):
@@ -220,6 +224,11 @@ class Rules:
         for n, (kind, p) in enumerate(self.words):
             out[kind, n] = sum(len(p.findall(unicodedata.normalize("NFKC", l))) for l in lines)
         return +out
+
+
+def login_in_url(m):
+    user, password, host = m.groups()
+    return len(password) > 3 and not PLACEHOLDER.match(password) and user != password and not EXAMPLE_HOST.search(host)
 
 
 def bad_v4(value, before):
@@ -262,7 +271,7 @@ def gitleaks(text):
     if not text or not exe:
         return []
     r = subprocess.run([exe, "stdin", "--redact=100", "--no-banner", "--exit-code", "42", "--report-format", "json", "--report-path", "-"], input=text.encode("utf-8", "replace"),
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
     if b"unknown command" in r.stderr:  # before 8.19 it cannot read stdin: as if it were not installed
         return []
     if r.returncode not in (0, 42):
@@ -284,14 +293,15 @@ def read(path):
 
 
 def decode(data):
-    """(text, is it surely read right)"""
+    """(text, is it surely read right). Binary data (archives, databases) gives no text: words of two letters would be found by chance."""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return data.decode("utf-16", "replace"), True
     for name in ("iso2022_jp",) if b"\x1b$" in data else ("utf-8", "euc_jp", "cp932"):  # Japanese files from elsewhere
         try:
             return data.decode(name), b"\0" not in data
         except UnicodeDecodeError:
-            pass
+            if b"\0" in data:
+                return "", False
     return data.decode("utf-8", "replace"), False
 
 
@@ -323,11 +333,12 @@ def content_rows(name, data):
 
 
 def diff_rows(*command):
-    """Added lines and the names of the files below ROOT, from `git diff ...` or `git log -p ...`.
+    """Added lines and the names of the files below ROOT, from `git diff ...` or `git log -p ...`. A line that the same diff
+    takes away elsewhere was only moved: it is no new text and is left out.
     --relative keeps it to this folder when the repo is larger."""
     out = bytes_of("-c", "core.quotepath=off", *command, "--relative", "-U0", "--no-color", "--no-ext-diff", "--no-textconv",
                    "--src-prefix=a/", "--dst-prefix=b/")
-    rows, path, line, body, commit = [], "", 0, False, ""
+    rows, path, line, body, commit, gone = [], "", 0, False, "", collections.Counter()
     if command[0] == "diff":
         names = text_of(*command, "--relative", "--name-only", "--diff-filter=ACR", "-z")
         rows = [(n, 0, n) for n in names.split("\0") if n]
@@ -349,7 +360,16 @@ def diff_rows(*command):
         elif body and l.startswith("+"):
             rows += ([] if sure else [(path, -1, "")]) + [(path, "%d%s" % (line, commit), l[1:])]
             line += 1
-    return rows
+        elif body and l.startswith("-") and not skipped(path):
+            gone[commit, l[1:]] += 1
+    out = []
+    for row in rows:
+        place = re.match(r"\d+(.*)", str(row[1])) if row[1] not in (0, -1) else None
+        if place and gone[place.group(1), row[2]] > 0:
+            gone[place.group(1), row[2]] -= 1
+        else:
+            out.append(row)
+    return out
 
 
 def history_rows(*commits):
@@ -476,7 +496,10 @@ def check_text_file(name, command, places, rules):
 
 def report(hits):
     hits = list(dict.fromkeys(hits))
-    more = ["... and %d more" % (len(hits) - 30)] if len(hits) > 30 else []
+    more = []
+    if len(hits) > 30:
+        files = collections.Counter(re.split(r":\d+| +", h)[0] for h in hits).most_common()
+        more = ["... and %d more. In all:" % (len(hits) - 30)] + ["%6d  %s" % (n, f) for f, n in files[:30]] + ["..."] * (len(files) > 30)
     return ("pii_gate: this must not be written here (values are not shown)\n  " + "\n  ".join(hits[:30] + more)
             + "\nName people by role and machines by alias; write paths relative or with ~; keep secrets outside git."
               "\nChange [allow] in " + LIST + ", or go around this check, only when the user says so.")
@@ -484,7 +507,10 @@ def report(hits):
 
 def reported():
     lines = list(dict.fromkeys(NOTES))
-    more = ["... and %d more" % (len(lines) - 10)] if len(lines) > 10 else []
+    more = []
+    if len(lines) > 10:  # by file and kind, so that one address in a note is not lost among a hundred in the tests
+        files = collections.Counter(re.sub(r":\d+(?=  )", "", n) for n in lines).most_common()[::-1]
+        more = ["... and %d more. In all:" % (len(lines) - 10)] + ["%6d  %s" % (n, f) for f, n in files[:60]] + ["..."] * (len(files) > 60)
     return ("pii_gate: not stopped, but look at it (values are not shown)\n  " + "\n  ".join(lines[:10] + more)
             + "\nIf it belongs to a real machine or person, replace it and tell the user, who can add it to " + LIST + ".") if lines else ""
 
