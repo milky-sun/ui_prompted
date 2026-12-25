@@ -269,6 +269,9 @@ function render() {
   renderProps();
   syncCanvasControls();
   syncStyleControls();
+  // the Code view shows the design: refresh it, or a later Apply would bring the old design back
+  // Code 视图要跟着设计更新，否则之后 Apply 会把旧设计写回来；有未应用的编辑时不覆盖
+  if (mode === "code" && !codeDirty) renderCode();
   save();
 }
 
@@ -1462,8 +1465,7 @@ function setMode(m) {
   document.body.className = "mode-" + m;
   document.querySelectorAll('[data-act="view"]').forEach(b => b.classList.toggle("active", b.dataset.mode === m));
   clearSel();
-  if (m === "code") renderCode();
-  render();
+  render();                // also fills the Code view / 同时填充 Code 视图
   if (m === "preview") toast("Preview: click 🔗 elements to jump");
 }
 
@@ -1720,8 +1722,8 @@ const codeArea = $("#codeArea");
 const codeHl = $("#codeHl").firstElementChild;
 
 function renderCode() {
-  codeArea.value = buildMarkdown();
-  updateHighlight();
+  const md = buildMarkdown();
+  if (codeArea.value !== md) { codeArea.value = md; updateHighlight(); }   // unchanged: keep the caret and scroll position / 未变则保留光标与滚动位置
   codeDirty = false;
 }
 function updateHighlight() {

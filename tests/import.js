@@ -48,6 +48,15 @@ try{
  const draw=(w,h,text)=>{const g=document.createElementNS(SVGNS,"g"); TYPES.text.draw(g,{type:"text",w,h,text,color:"#000",textPos:null}); return [...g.querySelectorAll("text")];};
  const long="word ".repeat(30).trim(), W=draw(300,120,long); ok("long text wraps, nothing lost",W.length>2&&W.map(t=>t.textContent).join(" ")===long,W.length); {const g=document.createElementNS(SVGNS,"g"); TYPES.heading.draw(g,{type:"heading",w:320,h:40,text:"Create your account today!",color:"#000"}); ok("default-size heading keeps its font size",g.querySelector("text").getAttribute("font-size")==="28");}
  ok("short text: one line",draw(300,24,"Hello").length===1);
+ // import while the Code view is open: a later Apply keeps the imported page
+ {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
+  freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");
+  applyHtmlImport(res); ok("code view: shows the import",mode==="code"&&codeArea.value.includes("Imported text"),codeArea.value.slice(0,200)); $("#cApply").click(); ok("code view: import, then Apply",project.pages.length===2&&all()==="Button,Imported text",all());
+  undo(); undo(); ok("code view: undo removes the import",JSON.stringify(project)===start,all());
+  setMode("code"); type(codeArea.value.replace('text="Button"','text="Edited"')); applyHtmlImport(res); ok("code view with edits: import keeps both",!codeDirty&&all()==="Edited,Imported text"&&codeArea.value.includes("Edited"),all());
+  $("#cApply").click(); ok("code view with edits: import, then Apply",project.pages.length===2&&all()==="Edited,Imported text",all()); undo(); undo(); undo(); ok("code view with edits: undo goes back to the start",JSON.stringify(project)===start,all());
+  setMode("code"); const bad="## x\n```xml\n<screen><a></screen>\n```"; type(bad); applyHtmlImport(res); ok("code view with broken edits: nothing imported, edits kept",JSON.stringify(project)===start&&codeArea.value===bad&&codeDirty,all());
+  setMode("code"); ok("Code button keeps unapplied edits",codeArea.value===bad&&codeDirty); discardCode(); setMode("visual");}
  // warnings panel
  const panel=()=>document.querySelector("#importWarnings"), items=()=>[...panel().querySelectorAll("li")].map(l=>l.textContent), page=[{key:"pg0",name:"P",elements:[{type:"text",x:0,y:0,w:50,h:20,text:"a"}],suggestedW:1280,suggestedH:800}];
  freshProject(); render(); const many=Array.from({length:12},(_,i)=>"w"+i).concat("<img src=x>");

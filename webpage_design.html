@@ -486,6 +486,9 @@ window.APP_CONFIG = {
   }
 
   window.applyHtmlImport = function (res) {
+    // unapplied code edits belong to the design without the import: apply them first, so that neither is lost
+    // 未应用的代码编辑基于导入前的设计：先应用，两边都不丢；代码有错则不导入
+    if (mode === "code" && codeDirty && !applyCode()) { toast("Not imported: fix or discard your code edits first"); return; }
     showImportWarnings(res.warnings);
     if (!res.pages.length || !res.pages[0].elements.length) { toast("Nothing visible to import"); return; }
     snapshot();                                  // one snapshot → one ⌘Z removes everything
