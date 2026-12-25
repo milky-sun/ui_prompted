@@ -130,6 +130,28 @@
 // Webpage config / 网页端配置 — read by sketcher.js (load order matters)
 // Element vocabulary follows basic HTML elements / 元素词汇贴合 HTML 基本元素
 // ====================================================================
+// Text that does not fit on one line is wrapped inside its box; otherwise drawn as one line.
+// 一行放不下的文字在框内换行；放得下则照旧画一行。
+function fitLabel(g, el, text, color, s, wrapMax, weight) {
+  const width = (t, size) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.52), 0) * size;
+  const maxW = Math.max(20, el.w - 12);
+  const p0 = textXY(el, s);
+  if (width(text, s) <= el.w || el.h < 28) { label(g, p0.x, p0.y, text, color, s, p0.anchor, weight); return true; }
+  const wrap = (size) => {
+    const lines = []; let line = "";
+    for (const w of text.match(/[\u2e80-\uffff]|[^\s\u2e80-\uffff]+\s*|\s+/g) || []) {
+      if (line && width((line + w).trimEnd(), size) > maxW) { lines.push(line.trim()); line = w; } else line += w;
+    }
+    if (line.trim()) lines.push(line.trim());
+    return lines;
+  };
+  let size = Math.min(s, wrapMax), lines = wrap(size);
+  while (size > 10 && lines.length * size * 1.35 > el.h) { size--; lines = wrap(size); }
+  const p = textXY(el, size), lh = size * 1.35, pos = (el.textPos || "ml")[0];
+  const top = pos === "t" ? 4 : pos === "b" ? el.h - lines.length * lh - 4 : (el.h - lines.length * lh) / 2;
+  lines.forEach((t, i) => label(g, p.x, top + i * lh + size, t, color, size, p.anchor, weight));
+  return false;
+}
 window.APP_CONFIG = {
   storeKey: "ui_prompted-web-project-v1",
   storeKeyLegacy: null,
@@ -204,22 +226,22 @@ window.APP_CONFIG = {
     heading: {
       label: "H Heading", w: 320, h: 40, text: "Heading", color: "#1d2330", textPos: "ml",
       draw(g, el) {
-        const s = Math.min(Math.max(el.h * 0.7, 16), 34), p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Heading", el.color || "#1d2330", s, p.anchor, 700);
+        const s = Math.min(Math.max(el.h * 0.7, 16), 34);
+        fitLabel(g, el, el.text || "Heading", el.color || "#1d2330", s, 34, 700);
       },
     },
     text: {
       label: "T Text", w: 280, h: 24, text: "Paragraph text", color: "#1d2330", textPos: "ml",
       draw(g, el) {
-        const s = Math.min(Math.max(el.h * 0.7, 12), 28), p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Text", el.color || "#1d2330", s, p.anchor);
+        const s = Math.min(Math.max(el.h * 0.7, 12), 28);
+        fitLabel(g, el, el.text || "Text", el.color || "#1d2330", s, 16);
       },
     },
     link: {
       label: "🔗 Link", w: 120, h: 22, text: "Link", color: "#2563eb", textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 12), 24), p = textXY(el, s);
-        label(g, p.x, p.y, el.text || "Link", el.color || "#2563eb", s, p.anchor);
+        if (!fitLabel(g, el, el.text || "Link", el.color || "#2563eb", s, 16)) return;   // wrapped: no underline
         const tw = (el.text || "Link").length * s * 0.55;   // approx underline width / 近似下划线宽
         line(g, p.x, p.y + 3, p.x + Math.min(tw, el.w - 10), p.y + 3, el.color || "#2563eb");
       },
@@ -448,7 +470,22 @@ window.APP_CONFIG = {
   }
 
   // exposed for testing & future reuse / 暴露便于测试与复用
+  // everything the import could not carry over, until the user closes it; nothing when there is none
+  // 列出导入时没能带过来的内容，由用户关闭；没有警告则不显示
+  function showImportWarnings(list) {
+    const old = $("#importWarnings"); if (old) old.remove();
+    if (!list || !list.length) return;
+    const box = document.createElement("div");
+    box.id = "importWarnings"; box.setAttribute("role", "status");
+    const head = document.createElement("div"), title = document.createElement("b"), close = document.createElement("button"), ul = document.createElement("ul");
+    title.textContent = "Import warnings (" + list.length + ")";
+    close.textContent = "✕"; close.title = "Close"; close.setAttribute("aria-label", "Close"); close.onclick = () => box.remove();
+    list.forEach(w => { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); });
+    head.append(title, close); box.append(head, ul); document.body.appendChild(box);
+  }
+
   window.applyHtmlImport = function (res) {
+    showImportWarnings(res.warnings);
     if (!res.pages.length || !res.pages[0].elements.length) { toast("Nothing visible to import"); return; }
     snapshot();                                  // one snapshot → one ⌘Z removes everything
     const pageMap = {};                          // import-page key → real page（按稳定 key 接线，与显示名解耦）
@@ -483,7 +520,6 @@ window.APP_CONFIG = {
     clearSel(); render();
     const n = res.pages.reduce((s, p) => s + p.elements.length, 0);
     toast("Imported " + n + " elements (" + res.pages.length + " page" + (res.pages.length > 1 ? "s" : "") + ") — ⌘/Ctrl+Z to undo");
-    if (res.warnings.length) console.warn("HTML import warnings:", res.warnings);
   };
 
   filesInput.addEventListener("change", (e) => { handleFiles(e.target.files); e.target.value = ""; });

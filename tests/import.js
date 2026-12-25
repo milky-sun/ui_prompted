@@ -1,0 +1,37 @@
+// Import HTML: mapping rules found on real pages, and the warnings panel. Run by run.mjs.
+(async()=>{const out=[];const ok=(n,c,x)=>out.push((c?"PASS ":"FAIL ")+n+(c?"":" :: "+JSON.stringify(x)));
+try{
+ const load=async(body,css="")=>{const f=new File([`<html><head><style>body{margin:0;font:16px sans-serif}${css}</style></head><body>${body}</body></html>`],"a.html",{type:"text/html"}); return HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f});};
+ const els=async(body,css)=>(await load(body,css)).pages[0].elements, of=(L,t)=>L.filter(e=>e.type===t), txt=(L,t)=>of(L,t).map(e=>e.text);
+ let L;
+ L=await els("<table><tr><td><table><tr><td><a href=#>One</a></td></tr></table></td></tr><tr><td>Two</td></tr></table>"); ok("layout table is opened",!of(L,"table").length&&/One/.test(JSON.stringify(L))&&/Two/.test(JSON.stringify(L)),L);
+ L=await els("<table><thead><tr><th></th><th>Free</th><th>Pro, big</th></tr></thead><tbody><tr><th>Public</th><td>x</td><td>y</td></tr></tbody></table>"); ok("row headers are not columns",txt(L,"table").join()==="—,Free,Pro  big"||txt(L,"table").join()==="—,Free,Pro big",L);
+ L=await els("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>"); ok("plain data table stays a table",of(L,"table").length===1,L);
+ L=await els('<div><svg width="24" height="24"></svg><svg width="300" height="200"></svg></div>'); ok("small svg = icon, large svg = image",of(L,"icon").length===1&&of(L,"image").length===1,L);
+ L=await els('<div><input type=checkbox id=c><label for=c>Remember me</label></div><label><input type=radio> Card</label>'); ok("label belongs to the control",L.length===2&&txt(L,"checkbox")[0]==="Remember me"&&txt(L,"radio")[0]==="Card"&&of(L,"checkbox")[0].w>60,L);
+ L=await els("<h2 style='border-bottom:1px solid #aaa'>Uses</h2>"); ok("underlined heading: heading + divider",of(L,"heading").length===1&&of(L,"divider").length===1&&!of(L,"rect").length,L);
+ L=await els("<div style='border:1px solid #aaa;height:80px'><p>x</p></div>"); ok("four borders = box",of(L,"rect").length===1,L);
+ L=await els("<div><a href=#>Read</a> | <a href=#>Edit</a></div>"); ok("row of links = links",txt(L,"link").join()==="Read,Edit"&&!of(L,"text").length,L);
+ L=await els("<div>See <a href=#>this</a> and <a href=#>that</a> now</div>"); ok("sentence with links stays one text",L.length===1&&L[0].text==="See this and that now",L);
+ L=await els("<div>Search: <input placeholder=q></div>"); ok("text beside a control is kept",txt(L,"text").join()==="Search:"&&of(L,"input").length===1,L);
+ L=await els("<nav style='height:60px'><a href=#>A</a><a href=#>B</a><div style='opacity:0'><a href=#>Hidden</a></div></nav>"); ok("navbar lists visible links only",txt(L,"navbar").join()==="A,B",L);
+ L=await els("<header style='height:60px'><a href=#>A</a><a href=#>B</a><input></header>"); ok("search box in a bar is kept",of(L,"input").length===1&&!of(L,"navbar").length,L);
+ L=await els("<div>".repeat(25)+"<p>Deep</p>"+"</div>".repeat(25)); ok("deep content is kept",txt(L,"text").join()==="Deep",L);
+ let res=await load("<div>".repeat(60)+"<p>Deep</p>"+"</div>".repeat(60)); ok("too deep is reported",res.warnings.some(w=>/nested deeper/.test(w)),res.warnings);
+ L=await els("<p>Hi</p>","body{background:#222;color:#fff}"); ok("dark page background",L[0].type==="rect"&&L[0].color==="#222222"&&L[0].w===1280&&of(L,"text")[0].color==="#ffffff",L);
+ L=await els("<pre style='background:#111;color:#eee;padding:8px'>code</pre>"); ok("text on a dark box is readable",of(L,"rect")[0]?.text===""&&of(L,"text")[0]?.color==="#eeeeee",L);
+ L=await els("<h1 style='text-align:center'>Mid</h1>"); ok("alignment",L[0].textPos==="mc",L);
+ // drawing of long text
+ const draw=(w,h,text)=>{const g=document.createElementNS(SVGNS,"g"); TYPES.text.draw(g,{type:"text",w,h,text,color:"#000",textPos:null}); return [...g.querySelectorAll("text")];};
+ const long="word ".repeat(30).trim(), W=draw(300,120,long); ok("long text wraps, nothing lost",W.length>2&&W.map(t=>t.textContent).join(" ")===long,W.length); ok("short text: one line",draw(300,24,"Hello").length===1);
+ // warnings panel
+ const panel=()=>document.querySelector("#importWarnings"), items=()=>[...panel().querySelectorAll("li")].map(l=>l.textContent), page=[{key:"pg0",name:"P",elements:[{type:"text",x:0,y:0,w:50,h:20,text:"a"}],suggestedW:1280,suggestedH:800}];
+ freshProject(); render(); const many=Array.from({length:12},(_,i)=>"w"+i).concat("<img src=x>");
+ applyHtmlImport({pages:page,warnings:many}); ok("panel lists every warning as text",items().join()===many.join()&&!panel().querySelector("img")&&panel().getBoundingClientRect().height>0,items());
+ applyHtmlImport({pages:page,warnings:["again"]}); ok("one panel, latest import",document.querySelectorAll("#importWarnings").length===1&&items().join()==="again");
+ panel().querySelector("button").click(); ok("panel can be closed",!panel());
+ applyHtmlImport({pages:page,warnings:["x"]}); applyHtmlImport({pages:page,warnings:[]}); ok("no warnings: no panel",!panel());
+ applyHtmlImport({pages:[],warnings:["why"]}); ok("shown also when nothing could be imported",items().join()==="why");
+ res=await load("<img alt=a><p>x</p>"); applyHtmlImport(res); ok("real import: all warnings shown",res.warnings.length>0&&items().join()===res.warnings.join(),res.warnings);
+}catch(e){out.push("FAIL exception "+e.stack)}
+const d=document.createElement("pre");d.id="RESULT";d.textContent=JSON.stringify({out});document.body.innerHTML="";document.body.appendChild(d);})();
