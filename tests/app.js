@@ -131,6 +131,15 @@ try{
   ok("odd characters: notes and memos come back",activePage().elements.every(e=>e.note===f+" note "+f)&&activePage().memos.length===1&&activePage().memos[0].text===f+" memo",[activePage().elements.map(e=>e.note),activePage().memos]);
   project={pages:[{id:"p1",name:"Old\x01",isHome:true,elements:[{id:"e1",type:"text",x:1,y:1,w:9,h:9,text:"x\x02y\ud83d"}]}],activePageId:"p1",seq:1}; migrate(); ok("odd characters: stored data is cleaned when it is loaded",project.pages[0].name==="Old"&&got()[0]==="xy",project.pages[0]);
   project=parseMarkdown('## A\n'+f+'xml\n<screen><text name="t" text="one line"/></screen>'+f+'\n'); migrate(); ok("hand-written block closed on the same line is still read",got()[0]==="one line");}
+ // texts that look like parts of the Markdown, notes with line breaks, a page without a name
+ {const T=["a\u2028## b","a\u2029## b","### \u{1F4AD} Vibe Memos","x\n### Vibe Memos\n- `@(1,2)` no","## c"], N=["one\ntwo","one\r\ntwo\tthree","a\u2028## b","### Vibe Memos","- -- -"];
+  freshProject(); migrate(); const pg=activePage(); T.forEach((t,i)=>{addElement("text",100,40+i*20); const e=pg.elements.at(-1); e.text=t; e.note=N[i];}); pg.memos.push({id:nextId("m"),x:5,y:6,w:180,h:70,text:"real memo\u2028## d"},{id:nextId("m"),x:7,y:8,w:180,h:70,text:"### Vibe Memos"});
+  project.pages.push({id:"p90",isHome:false,elements:[{id:"e90",type:"text",x:1,y:1,w:9,h:9,text:"kept",color:"#1d2330"}]}); migrate(); ok("a page without a name gets one",project.pages[1].name==="Page 2",project.pages[1].name);
+  const st=()=>project.pages.map(p=>[p.name,p.elements.map(e=>[e.text,e.note]),p.memos.map(m=>[m.x,m.y,m.text.replace("\u2028"," ")])]), before=JSON.stringify(st()), md=buildMarkdown(); setMode("code"); const done=applyCode(); setMode("visual");
+  ok("texts like Markdown: pages, elements, notes and memos survive Apply",done&&JSON.stringify(st())===before&&buildMarkdown()===md,[JSON.parse(before),st()]);
+  const intents=AgentDiff.flatten(buildAgentExport().pages[0].elements).map(n=>n.intent); ok("texts like Markdown: ui.json holds the same notes",JSON.stringify(intents)===JSON.stringify(N),intents);
+  freshProject(); activePage().name="長".repeat(300); createPage("長".repeat(300)+"x"); createPage("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}".repeat(40)); createPage("short"); const f=[...screenFiles().values()];
+  ok("long page names give usable file names",new Set(f).size===4&&f.every(n=>new TextEncoder().encode(`${n}.labeled.png`).length<=255&&!/\p{Cs}/u.test(n))&&f[3]==="short",f.map(n=>n.length));}
  // HTML import
  if(window.HtmlImport){const f=new File(['<html><body><nav><a href=#>A</a><a href=#>B</a></nav><h1>Hi</h1><form><input placeholder=x><select><option>o</option></select><input type=checkbox><button>Go</button></form></body></html>'],"a.html",{type:"text/html"});
   freshProject(); const res=await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f}); applyHtmlImport(res); ok("html import names",activePage().elements.length>=5&&uniq(activePage())&&activePage().elements.every(e=>Array.isArray(e.states)),activePage().elements);}

@@ -271,11 +271,12 @@ function ensureNames(page) {
 function migrate() {
   if (!project.pages) return;
   if (!project.target) project.target = CFG.defaultTarget;
-  project.pages.forEach(p => {
+  project.pages.forEach((p, i) => {
     if (!p.canvasW) p.canvasW = CFG.defaultCanvas.w;
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
     p.name = xmlSafe(p.name);
+    if (!p.name.trim()) p.name = "Page " + (i + 1);   // the Markdown needs a heading / Markdown 需要标题
     p.memos.forEach(m => { m.text = xmlSafe(m.text); });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
@@ -1559,9 +1560,9 @@ function download(blob, filename) {
 // Markdown <-> model / Markdown 与模型互转
 // ====================================================================
 function pageNameById(id) { const p = project.pages.find(x => x.id === id); return p ? p.name : "?"; }
-// line breaks and tabs are written as references, otherwise an XML parser turns them into spaces
-// 换行和制表符写成字符引用，否则解析后会变成空格
-function esc(s) { return xmlSafe(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\t\n\r]/g, c => `&#${c.charCodeAt(0)};`); }
+// line breaks and tabs are written as references: an XML parser would turn them into spaces, and a text must
+// never start a new line of the Markdown. 换行和制表符写成字符引用：否则会被解析成空格，或让文字另起一行破坏 Markdown
+function esc(s) { return xmlSafe(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\t\n\r\u2028\u2029]/g, c => `&#${c.charCodeAt(0)};`); }
 function r(n) { return Math.round(n); }
 function oneLine(s) { return xmlSafe(s).replace(/\s+/g, " ").trim(); }   // for the Markdown around the XML / 用于 XML 之外的 Markdown 行
 
@@ -1576,9 +1577,9 @@ function colorChosen(el) {
 // one element's XML line(s) with the given indent / 单个元素的 XML 行
 function emitEl(el, ind) {
   let s = "";
-  // the note is a comment above the element; "--" is not allowed in a comment, such a note becomes an attribute
-  // 注释写在元素上方；XML 注释里不能有 "--"，这时改写为 note 属性
-  const note = xmlSafe(el.note).replace(/\r?\n/g, " ").trim(), asAttr = note.includes("--");
+  // the note is a comment above the element; what a one-line comment cannot hold as it is ("--", line breaks,
+  // tabs) becomes an attribute. 注释写在元素上方；单行 XML 注释放不下的内容（"--"、换行、制表符）改写为 note 属性
+  const note = xmlSafe(el.note).trim(), asAttr = /--|[\t\n\r\u2028\u2029]/.test(note);
   if (note && !asAttr) s += `${ind}<!-- ${note} -->\n`;
   let attrs;
   const nm = `name="${esc(el.name)}"`;
@@ -1653,7 +1654,7 @@ function buildMarkdown() {
 
     if (p.memos.length) {
       md += `### 💭 Vibe Memos\n`;
-      p.memos.forEach(m => { md += `- \`@(${r(m.x)},${r(m.y)})\` ${xmlSafe(m.text).replace(/\n/g, " ").trim() || "(empty)"}\n`; });
+      p.memos.forEach(m => { md += `- \`@(${r(m.x)},${r(m.y)})\` ${xmlSafe(m.text).replace(/[\n\r\u2028\u2029]/g, " ").trim() || "(empty)"}\n`; });
       md += "\n";
     }
     const links = p.elements.filter(e => e.linkTo);
@@ -1700,7 +1701,8 @@ function parseMarkdown(md) {
       if (shown && (shown === heading || shown === heading.replace(/\s*\(entry point\)$/, ""))) page.name = exact;
     }
 
-    const memoM = bodyTxt.match(/###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$)/);
+    // after the xml block only: a text of an element may look like this heading / 只在 xml 块之后找，元素文字可能与此标题相同
+    const memoM = (xmlM ? bodyTxt.slice(xmlM.index + xmlM[0].length) : bodyTxt).match(/^###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$(?![\s\S]))/m);
     if (memoM) {
       memoM[1].split("\n").forEach(ln => {
         const mm = ln.match(/^-\s*`?@\((\d+),\s*(\d+)\)`?\s*(.*)$/);

@@ -69,7 +69,9 @@ function agentTree(page) {
 function screenFiles() {
   const used = new Set(), out = new Map();
   project.pages.forEach(p => {
-    const f = uniqueName(used, p.name.trim().replace(/[\\/:*?"<>|\x00-\x1f]+/g, "").replace(/\s+/g, "-").replace(/^\.+/, "").toLowerCase() || "page");
+    const safe = p.name.trim().replace(/[\\/:*?"<>|\x00-\x1f]+/g, "").replace(/\s+/g, "-").replace(/^\.+/, "").toLowerCase();
+    // file systems allow 255 bytes for a name; 60 code units are at most 180 bytes / 文件名上限 255 字节
+    const f = uniqueName(used, cutText(safe, 60).replace(/…$/, "") || "page");
     used.add(f); out.set(p.id, f);
   });
   return out;

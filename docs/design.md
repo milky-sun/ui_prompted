@@ -34,8 +34,8 @@ The only place for design decisions and the data model. **Read it before changin
 - **语义名 name（Issue #2）**: 每个元素有**页内唯一**的 `name`（自动 `type-n`，可改）。`cleanName()` 去掉 `<>&"'` 和反引号、空白转 `-`；`uniqueName()` 冲突时加序号；`ensureNames(page)` 在 `migrate()` 里补全旧数据并去重（先出现者保留）。新增元素的途径（复制/拍平/模板/HTML 导入）都要保证唯一。
 - **状态 states（Issue #2）**: 元素属性而非独立元素（避免画布膨胀）。`states[]` = 除默认外**需要实现**的状态（`STATES`: empty/loading/error/disabled），不是"当前显示的状态"。画布右下角画紫色徽标，导出 `states="loading,error"`。
 - **约束 constraint（Issue #3）**: `fixed` | `flexible`（默认）。Markdown 只在 fixed 时写属性；JSON 总是写。
-- **元素注释 element note**: 每个元素可写 `note`，导出时作为紧邻该元素上方的 XML 注释行 `<!-- … -->`（AI 易读，且与元素强绑定）。区别于画面级的 Vibe Memo。含 `--` 的注释不能放进 XML 注释，改写为该元素的 `note="…"` 属性（内容原样保留）。
-  A note that contains `--` cannot be an XML comment; it is written as the attribute `note="…"` instead, unchanged.
+- **元素注释 element note**: 每个元素可写 `note`，导出时作为紧邻该元素上方的 XML 注释行 `<!-- … -->`（AI 易读，且与元素强绑定）。区别于画面级的 Vibe Memo。含 `--`、换行或制表符的注释放不进单行 XML 注释，改写为该元素的 `note="…"` 属性（内容原样保留，仅去掉首尾空白）。
+  A note with `--`, a line break or a tab does not fit into a one-line XML comment; it is written as the attribute `note="…"` instead, unchanged except for spaces at its ends.
 
 ## 输出与解析 / Output and parsing
 
@@ -45,7 +45,7 @@ The only place for design decisions and the data model. **Read it before changin
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
 - **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题。
   `<screen name>` holds the exact name; the heading is its one-line form and wins only when it was edited by hand.
-- **XML 转义**: `esc()` 转义 `& < > "`，换行和制表符写成 `&#10;` 等；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
+- **XML 转义**: `esc()` 转义 `& < > "`，换行（含 U+2028/2029）和制表符写成 `&#10;` 等：文字绝不能让 Markdown 另起一行；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
   `xmlSafe()` drops characters that XML does not allow, on import, in `migrate()` and in every output. The xml block ends at a line that starts with the fence; backticks inside a line are text.
 - **Code 视图**: 可编辑的 Markdown+XML，`buildMarkdown()` 生成、`parseMarkdown()` 解析回模型（双向）。"应用 Apply" 显式回写；解析失败则留在 code 模式并 toast 报错。设计变化时 `render()` 会刷新 Code 视图，有未应用的编辑时除外（Import HTML 先应用这些编辑再导入；代码有错则不导入）。
   `render()` refreshes the Code view when the design changes, except over unapplied edits (Import HTML applies them first, and imports nothing if they do not parse).

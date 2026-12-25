@@ -103,6 +103,7 @@ try{
   ok("a group around another element: Apply keeps the order",trip()&&JSON.stringify([groups(),order()])===JSON.stringify([g,o])&&await png()===p,[g,groups(),order()]);
   activePage().elements.forEach((e,i)=>{e.groupId=i<2?"g91":"g92";}); md=buildMarkdown(); ok("groups side by side are written as before",(md.match(/<group>/g)||[]).length===2&&!md.includes("<group id")&&trip()&&groups().join()==="1,1,2,2",[md,groups()]);
   project=parseMarkdown('## A\n```xml\n<screen>\n<group><text name="a"/><text name="b"/></group>\n<group><text name="c"/></group>\n</screen>\n```'); migrate(); ok("groups of older Markdown are read as before",groups().join()==="1,1,2",groups());}
+ {L=await els('<a href=" https://example.com/a\nb\t?x=1 ">x</a>'); ok("a link address is noted as the browser reads it",L[0].note==="a → https://example.com/ab?x=1",L);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");

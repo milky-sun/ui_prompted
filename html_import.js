@@ -306,6 +306,9 @@
     return cells.slice(0, 6).map(c => textOf(c, 16).replace(/,/g, " ") || "—").join(",");
   }
 
+  // a URL as the browser reads it: without line breaks and tabs / 与浏览器一致：去掉 URL 里的换行和制表符
+  function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").trim(); }
+
   function noteFor(node) {
     let s = node.tagName.toLowerCase();
     const cls = (node.getAttribute("class") || "").trim().split(/\s+/)[0];
@@ -473,7 +476,7 @@
       if (tag === "IFRAME") {
         const el = makeEl("rect", node, cs, r, groupKey);
         el.linkToPage = "__IFRAME__" + (iframes.length + 1);   // placeholder, renamed by importHtmlFiles
-        el.note = cutText("iframe: " + (node.getAttribute("data-ui-src") || "inline srcdoc"), 80);
+        el.note = cutText("iframe: " + (urlText(node.getAttribute("data-ui-src")) || "inline srcdoc"), 80);
         // push() checked here (unlike the leaf branches) because the iframes[]
         // side effect must stay in sync with the emitted placeholder
         // 这里特意检查 push() 的返回值：iframes[] 必须与占位框一一对应
@@ -586,7 +589,7 @@
         el.color = fgColorOf(cs);                  // foreground color for text-likes / 文本类用前景色
         el.opacity = 1;
         if (HEADINGS.has(tag)) el.note = tag.toLowerCase();
-        if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + node.getAttribute("href"), 80);
+        if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + urlText(node.getAttribute("href")), 80);
         push(el);
         pushLines(node, cs, r, groupKey);
         continue;

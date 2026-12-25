@@ -66,8 +66,8 @@ Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js` + `age
   - `Δ Copy changes`: 只复制上次交付之后的变更 / copy only what changed since the last hand-over.
   - `✎ Apply agent edits`: 应用 agent 的修改提案。之后被人改过的字段会跳过；一次撤销可全部还原。
     Apply changes an agent proposed. Fields you changed in the meantime are skipped; one undo reverts all.
-- **📝 元素注释 Element note**: 每个元素可写说明，导出为该元素上方的 XML 注释行（AI 易读）。
-  Per-element description, exported as an XML comment line above the element (as a `note="…"` attribute if it contains `--`).
+- **📝 元素注释 Element note**: 每个元素可写说明，导出为该元素上方的 XML 注释行（AI 易读；含 `--` 或换行时写成 `note="…"` 属性）。
+  Per-element description, exported as an XML comment line above the element (as a `note="…"` attribute if it contains `--` or a line break).
 - **💭 Vibe Memo**: 给 AI 的自由描述，存在独立 SVG 图层，可折叠。
   Free-text notes for the AI, kept on a separate, foldable SVG layer.
 - **🔗 Link**: 把元素链接到其他页面，预览模式可点击跳转。
