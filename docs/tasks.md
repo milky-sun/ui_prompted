@@ -38,7 +38,7 @@
 
 ### T-000012 取り込んだ内容が、保存と出力でそのまま残るようにする
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 45
 - origin: `review`
