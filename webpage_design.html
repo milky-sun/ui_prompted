@@ -133,13 +133,22 @@
 // Text that does not fit on one line is wrapped inside its box; otherwise drawn as one line.
 // 一行放不下的文字在框内换行；放得下则照旧画一行。
 function fitLabel(g, el, text, color, s, wrapMax, minH, weight) {
-  const width = (t, size) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.52), 0) * size;
+  const width = (t, size) => [...graphemes(t)].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.52), 0) * size;
   const maxW = Math.max(20, el.w - 12);
   const p0 = textXY(el, s);
   if (width(text, s) <= el.w || el.h < minH) { label(g, p0.x, p0.y, text, color, s, p0.anchor, weight); return true; }
+  // pieces that stay on one line: a word with the spaces after it, or one CJK character or emoji
+  // 不拆开的单位：单词（含其后空格），或一个汉字·假名·emoji
+  const words = [];
+  let wide = true, space = false;                // of the previous character / 前一个字符的种类
+  for (const c of graphemes(text)) {
+    const w = c.charCodeAt(0) >= 0x2e80, sp = /^\s/.test(c);
+    if (w || wide || (space && !sp)) words.push(c); else words[words.length - 1] += c;
+    wide = w; space = sp;
+  }
   const wrap = (size) => {
     const lines = []; let line = "";
-    for (const w of text.match(/[\u2e80-\uffff]|[^\s\u2e80-\uffff]+\s*|\s+/g) || []) {
+    for (const w of words) {
       if (line && width((line + w).trimEnd(), size) > maxW) { lines.push(line.trim()); line = w; } else line += w;
     }
     if (line.trim()) lines.push(line.trim());

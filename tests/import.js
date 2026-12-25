@@ -48,6 +48,14 @@ try{
  const draw=(w,h,text)=>{const g=document.createElementNS(SVGNS,"g"); TYPES.text.draw(g,{type:"text",w,h,text,color:"#000",textPos:null}); return [...g.querySelectorAll("text")];};
  const long="word ".repeat(30).trim(), W=draw(300,120,long); ok("long text wraps, nothing lost",W.length>2&&W.map(t=>t.textContent).join(" ")===long,W.length); {const g=document.createElementNS(SVGNS,"g"); TYPES.heading.draw(g,{type:"heading",w:320,h:40,text:"Create your account today!",color:"#000"}); ok("default-size heading keeps its font size",g.querySelector("text").getAttribute("font-size")==="28");}
  ok("short text: one line",draw(300,24,"Hello").length===1);
+ // emoji are never cut in half, wherever a text is shortened or wrapped
+ {const F="\u{1F468}\u200D\u{1F469}\u200D\u{1F467}", many=k=>"x".repeat(k)+F.repeat(40), whole=t=>/^[^\ud800-\udfff\u200d]*$/.test(t.split(F).join("")), bad=[]; let shortened=0;
+  for(let k=0;k<9;k++){const t=many(k); res=await load(`<nav style="height:60px"><a href=#>${t}</a></nav><h1>${t}</h1><p class="${t}">${t}</p><a href="/${t}">${t}</a><div>${t}<input placeholder=q></div><div style="width:300px">${t}<button>${t}</button> ${t}</div><select><option>${t}</option></select><label><input type=checkbox>${t}</label><input type=radio id=r><label for=r>${t}</label><table><tr><th>${t}</th><th>b</th></tr></table><iframe src="${t}" width=300 height=200></iframe><footer>${t}</footer>`);
+   L=res.pages[0].elements; L.forEach(e=>[e.text,e.note].forEach(v=>{if(/…/.test(v))shortened++; if(!whole(v))bad.push([k,e.type,v.slice(-12)]);}));
+   if(k===4){freshProject(); migrate(); applyHtmlImport(res); const count=()=>project.pages.reduce((s,p)=>s+p.elements.length,0), n=count(), png=await pagePng(activePage(),true); setMode("code"); const applied=applyCode(); setMode("visual"); ok("emoji: PNG and Apply work",png.size>1000&&applied&&n>20&&count()===n,[png.size,applied]);}}
+  ok("emoji: shortened texts end on a whole one",!bad.length&&shortened>90,[shortened,bad.slice(0,5)]);
+  const lines=[]; for(let w=40;w<200;w+=7)for(const type of ["text","heading","link"]){const g=document.createElementNS(SVGNS,"g"); TYPES[type].draw(g,{type,w,h:300,text:"Hello "+F.repeat(9)+" \u{1F600}\u{1F600}漢字 end",color:"#000",textPos:null}); lines.push([...g.querySelectorAll("text")].map(t=>t.textContent));}
+  ok("emoji: wrapped lines keep them whole, nothing lost",lines.every(l=>l.length>1&&l.every(t=>whole(t.replace(/\u{1F600}/gu,"")))&&l.join("").replace(/\s/g,"")==="Hello"+F.repeat(9)+"\u{1F600}\u{1F600}漢字end"),lines[0]);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");

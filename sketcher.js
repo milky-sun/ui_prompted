@@ -125,6 +125,21 @@ const elLayer = $("#elLayer");
 const memoLayer = $("#memoLayer");
 const overlay = $("#overlay");
 
+// ---- text pieces / 文字切分 ----
+// An emoji can be several code units (or several emoji joined): never cut a string by index, use these.
+// 一个 emoji 可能由多个码元组成：不要按下标切字符串，用这里的函数。
+const SEGMENTER = window.Intl && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+function* graphemes(s) {
+  if (SEGMENTER) { for (const g of SEGMENTER.segment(s)) yield g.segment; } else yield* s;
+}
+// at most `max` code units, the last one "…" if something was left out / 最多 max 个码元，截断时以 … 结尾
+function cutText(s, max) {
+  if (s.length <= max) return s;
+  let out = "";
+  for (const g of graphemes(s)) { if (out.length + g.length > max - 1) break; out += g; }
+  return out + "…";
+}
+
 // ---- ID / 唯一ID ----
 function nextId(prefix) {
   project.seq = (project.seq || 0) + 1;

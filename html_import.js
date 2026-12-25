@@ -9,7 +9,8 @@
 //     whatever is statically in the markup), images become placeholder boxes
 //     (src removed — only the box is measured), iframes become a linked box
 //     plus a separate page (1 level deep only).
-//   - Zero dependencies: DOMParser + hidden iframe + getComputedStyle only.
+//   - Zero dependencies: DOMParser + hidden iframe + getComputedStyle only
+//     (plus the text helpers of sketcher.js, which is loaded before).
 //
 // 公开 API / Public API (project-independent — caller assigns real ids):
 //   HtmlImport.importHtmlFiles(fileList, { canvasW, maxElements?, htmlFile? })
@@ -251,7 +252,7 @@
   function textOf(node, max) {
     // innerText leaves out hidden parts / innerText 不含隐藏内容
     const t = (typeof node.innerText === "string" ? node.innerText : node.textContent || "").replace(/\s+/g, " ").trim();
-    return t.length > max ? t.slice(0, max - 1) + "…" : t;
+    return cutText(t, max);
   }
 
   function isTextLeaf(node) {
@@ -299,7 +300,7 @@
     let s = node.tagName.toLowerCase();
     const cls = (node.getAttribute("class") || "").trim().split(/\s+/)[0];
     if (cls) s += "." + cls;
-    return s.slice(0, 60);
+    return cutText(s, 60);
   }
 
   const EMBEDS = "input:not([type=hidden]), select, textarea, button, iframe, video, canvas, table";
@@ -328,10 +329,10 @@
   function labelForControl(node, doc) {
     if (node.id) {
       const lb = doc.querySelector('label[for="' + node.id.replace(/"/g, '\\"') + '"]');
-      if (lb) return labelText(lb).slice(0, 120);
+      if (lb) return cutText(labelText(lb), 120);
     }
     const p = node.closest("label");
-    return p ? labelText(p).slice(0, 120) : "";
+    return p ? cutText(labelText(p), 120) : "";
   }
 
   function walkDom(doc, win, opts, maxY) {
@@ -462,7 +463,7 @@
       if (tag === "IFRAME") {
         const el = makeEl("rect", node, cs, r, groupKey);
         el.linkToPage = "__IFRAME__" + (iframes.length + 1);   // placeholder, renamed by importHtmlFiles
-        el.note = ("iframe: " + (node.getAttribute("data-ui-src") || "inline srcdoc")).slice(0, 80);
+        el.note = cutText("iframe: " + (node.getAttribute("data-ui-src") || "inline srcdoc"), 80);
         // push() checked here (unlike the leaf branches) because the iframes[]
         // side effect must stay in sync with the emitted placeholder
         // 这里特意检查 push() 的返回值：iframes[] 必须与占位框一一对应
@@ -572,7 +573,7 @@
         el.color = fgColorOf(cs);                  // foreground color for text-likes / 文本类用前景色
         el.opacity = 1;
         if (HEADINGS.has(tag)) el.note = tag.toLowerCase();
-        if (tag === "A" && node.getAttribute("href")) el.note = (noteFor(node) + " → " + node.getAttribute("href")).slice(0, 80);
+        if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + node.getAttribute("href"), 80);
         push(el);
         pushLines(node, cs, r, groupKey);
         continue;
@@ -608,7 +609,7 @@
         }
         const t = labelText(node);
         push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
-          { text: t.length > 120 ? t.slice(0, 119) + "…" : t, color: fgColorOf(cs), opacity: 1 }));
+          { text: cutText(t, 120), color: fgColorOf(cs), opacity: 1 }));
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey: gk, bg: inner });
         });
@@ -623,7 +624,7 @@
           if (q.width < 2 || q.height < 2 || q.top + sy >= maxY - 2) continue;
           const t = c.data.replace(/\s+/g, " ").trim();
           push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
-            { text: t.length > 120 ? t.slice(0, 119) + "…" : t, color: fgColorOf(cs), opacity: 1 }));
+            { text: cutText(t, 120), color: fgColorOf(cs), opacity: 1 }));
         }
       }
     }
