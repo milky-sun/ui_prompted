@@ -56,7 +56,7 @@ The only place for design decisions and the data model. **Read it before changin
   - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
   - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。
-  - `style.color` 为白色（=未指定）时不写出（Markdown 同）：部分类型会画自己的默认色（如深色 footer），写白色会与截图矛盾。浮层（`FLOATING_TYPES`）不因重叠归为子元素。
+  - 颜色是否写出由 `colorChosen()` 决定（Markdown 同）：`TYPES[type].color` 没有定义的类型，白色 = 未指定，不写出（部分类型会画自己的默认色，如深色 footer，写白色会与截图矛盾）；有定义的类型（text、heading、link、icon 等）的白色是真的选了白色，要写出。浮层（`FLOATING_TYPES`）不因重叠归为子元素。
 - **增量 changes / 修改提案 edits（Issue #3）**: `agent_diff.js` 由页面（classic script）与 MCP（require）共用，不得依赖 DOM。
   - `revision` = 设计内容指纹（不含 id 与截图文件名）。元素先按 `name` 配对，剩余按 id 配对视为改名。
   - 页面基线存 `<storeKey>-agent-base`，在下载包/复制 JSON/复制变更时更新。

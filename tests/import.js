@@ -56,6 +56,9 @@ try{
   ok("emoji: shortened texts end on a whole one",!bad.length&&shortened>90,[shortened,bad.slice(0,5)]);
   const lines=[]; for(let w=40;w<200;w+=7)for(const type of ["text","heading","link"]){const g=document.createElementNS(SVGNS,"g"); TYPES[type].draw(g,{type,w,h:300,text:"Hello "+F.repeat(9)+" \u{1F600}\u{1F600}漢字 end",color:"#000",textPos:null}); lines.push([...g.querySelectorAll("text")].map(t=>t.textContent));}
   ok("emoji: wrapped lines keep them whole, nothing lost",lines.every(l=>l.length>1&&l.every(t=>whole(t.replace(/\u{1F600}/gu,"")))&&l.join("").replace(/\s/g,"")==="Hello"+F.repeat(9)+"\u{1F600}\u{1F600}漢字end"),lines[0]);}
+ // white text of a dark page is in both exports
+ {res=await load("<h1>Big</h1><p>Small</p><a href=#>Go</a><button style='background:transparent'>No color</button>","body{background:#111;color:#fff} a{color:#fff}"); freshProject(); migrate(); applyHtmlImport(res); const md=buildMarkdown(), ui=AgentDiff.flatten(buildAgentExport().pages[1].elements);
+  ok("dark page: white text is written out",["heading","text","link"].every(t=>new RegExp(`<${t} [^>]*color="#ffffff"`).test(md)&&ui.find(n=>n.type===t)?.style.color==="#ffffff")&&!/<button [^>]*color=/.test(md)&&!ui.find(n=>n.type==="button").style.color,md);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");

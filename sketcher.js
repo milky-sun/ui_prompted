@@ -1555,6 +1555,14 @@ function pageNameById(id) { const p = project.pages.find(x => x.id === id); retu
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function r(n) { return Math.round(n); }
 
+// Is the color part of the design? White means "never set" for types without a color of their own (several draw
+// another default, e.g. a dark footer: writing white would contradict the picture). Types that have one
+// (text, icon, ...) start with that color, so white there is a real choice.
+// 颜色是否要写出：没有自带颜色的类型，白色 = 未指定；自带颜色的类型（文字、图标等）的白色是真的选了白色。
+function colorChosen(el) {
+  return !!el.color && (el.color.toLowerCase() !== "#ffffff" || !!(TYPES[el.type] || {}).color);
+}
+
 // one element's XML line(s) with the given indent / 单个元素的 XML 行
 function emitEl(el, ind) {
   let s = "";
@@ -1568,8 +1576,7 @@ function emitEl(el, ind) {
   } else {
     attrs = [nm, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`,
              `opacity="${el.opacity != null ? el.opacity : 1}"`];
-    // white = never set; omitted so it does not contradict a type's default look / 白色=未指定，不写出
-    if (el.color && el.color.toLowerCase() !== "#ffffff") attrs.splice(5, 0, `color="${el.color}"`);
+    if (colorChosen(el)) attrs.splice(5, 0, `color="${el.color}"`);
     if (el.text) attrs.push(`text="${esc(el.text)}"`);
     if (el.textPos) attrs.push(`textpos="${el.textPos}"`);
     if (el.states && el.states.length) attrs.push(`states="${el.states.join(",")}"`);

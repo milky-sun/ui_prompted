@@ -105,6 +105,14 @@ try{
   const svg=pageSvg(pg,false), f=[...svg.querySelectorAll(":scope > g")].flatMap((g,i)=>bad(texts(g)).map(x=>[types[i],x.text,x.fill,x.bg]));
   ok("exported picture: every text on a dark fill is readable",svg.querySelectorAll(":scope > g").length===types.length&&!f.length,f);
   const png=await pagePng(pg,false); ok("exported picture: PNG is made",png.size>1000,png.size);}
+ // white is written out where it is a real choice, and left out where it means "never set"
+ {freshProject(); migrate(); const pg=activePage(), own=pal.filter(t=>TYPES[t].color), none=pal.filter(t=>!TYPES[t].color&&t!=="include");
+  pal.filter(t=>t!=="include").forEach((t,i)=>{$("#fillColor").value="#ffffff"; addElement(t,100,40+i*20); pg.elements.at(-1).name=t;});
+  const md=()=>Object.fromEntries([...buildMarkdown().matchAll(/<(\w+) name="([^"]+)"([^>]*)\/>/g)].map(m=>[m[2],(m[3].match(/color="([^"]*)"/)||[])[1]])), ui=()=>Object.fromEntries(AgentDiff.flatten(buildAgentExport().pages[0].elements).map(n=>[n.name,n.style.color]));
+  ok("no color chosen: left out as before",none.length>5&&none.every(t=>md()[t]===undefined&&ui()[t]===undefined)&&own.every(t=>md()[t]===TYPES[t].color&&ui()[t]===TYPES[t].color),[md(),ui()]);
+  pg.elements.forEach(e=>{e.color="#ffffff";}); ok("white text is written out",["text","icon"].every(t=>own.includes(t))&&own.every(t=>md()[t]==="#ffffff"&&ui()[t]==="#ffffff")&&none.every(t=>md()[t]===undefined&&ui()[t]===undefined),[md(),ui()]);
+  const old=strip(project); project=parseMarkdown(buildMarkdown()); migrate(); ok("white survives the Markdown round trip",strip(project)===old);
+  project=parseMarkdown(buildMarkdown().replace(/ color="[^"]*"/g,"")); migrate(); ok("older Markdown without the white color reads as before",project.pages[0].elements.every(e=>e.color==="#ffffff"));}
  // HTML import
  if(window.HtmlImport){const f=new File(['<html><body><nav><a href=#>A</a><a href=#>B</a></nav><h1>Hi</h1><form><input placeholder=x><select><option>o</option></select><input type=checkbox><button>Go</button></form></body></html>'],"a.html",{type:"text/html"});
   freshProject(); const res=await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f}); applyHtmlImport(res); ok("html import names",activePage().elements.length>=5&&uniq(activePage())&&activePage().elements.every(e=>Array.isArray(e.states)),activePage().elements);}

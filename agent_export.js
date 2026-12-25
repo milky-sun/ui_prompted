@@ -25,9 +25,7 @@ function agentNode(el) {
   n.box = { x: r(el.x), y: r(el.y), w: r(el.w), h: r(el.h) };
   if (el.type !== "include") {
     n.style = { opacity: el.opacity != null ? el.opacity : 1 };
-    // white = never set; several types then draw their own default (e.g. a dark footer)
-    // 白色 = 未指定；部分类型会画自己的默认色，写出白色会误导
-    if (el.color && el.color.toLowerCase() !== "#ffffff") n.style.color = el.color;
+    if (colorChosen(el)) n.style.color = el.color;
     if (el.textPos) n.style.textPos = el.textPos;
   }
   return n;
