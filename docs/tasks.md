@@ -14,7 +14,7 @@
 
 ### T-000003 入口ページ index.html を作り直す
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 10
 - origin: `user`
