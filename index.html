@@ -90,9 +90,10 @@ function savedSummary(project) {
   const pages = project && Array.isArray(project.pages) ? project.pages.filter(Boolean) : [];
   const count = (key) => pages.reduce((n, p) => n + (Array.isArray(p[key]) ? p[key].length : 0), 0);
   const elements = count("elements"), memos = count("memos");
-  if (pages.length < 2 && !elements && !memos) return null;      // untouched blank project / 空白项目
+  const nameOf = (p) => typeof p.name === "string" && p.name ? p.name : "Untitled";
+  if (!pages.length || (pages.length === 1 && !elements && !memos && nameOf(pages[0]) === "Home")) return null;   // untouched blank project / 空白项目
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
-  const names = pages.slice(0, 3).map(p => String(p.name || "Untitled")).join(", ");
+  const names = pages.slice(0, 3).map(nameOf).join(", ");
   return {
     title: "Continue: " + names + (pages.length > 3 ? ", +" + (pages.length - 3) + " more" : ""),
     detail: plural(pages.length, "page") + " · " + plural(elements, "element") + (memos ? " · " + plural(memos, "memo") : ""),
