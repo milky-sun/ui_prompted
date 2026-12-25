@@ -74,7 +74,7 @@
 
 ### T-000015 白い文字の色が、Markdown と ui.json で「指定なし」になる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 30
 - parent: `T-000012`
@@ -82,6 +82,7 @@
 - body: emitEl と agentNode は #ffffff を未指定とみなして省く。暗いページから取り込んだ白い文字では、出力が画面と食い違う
 - acceptance: 暗い底の上の白い文字の色が Markdown と ui.json に出る。色を選んでいない要素には今までどおり出ない。以前の保存データも読める。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit 315cc44。白を書くかどうかを colorChosen() に集めた。自分の色を持つ種類（文字・リンク・アイコンなど）の白は Markdown と ui.json に書き、ほかの種類の白は今までどおり書かない。別の agent の判定で全節を満たす、写しを 5 通り壊してすべて赤。但し書き: color の無い手書きの Markdown を読み込んで出力し直すと白が書かれる（画面でも白なので一致）。pending-decision/report-T-000015-1.md に記録。node tests/run.mjs は失敗 0
 
 ### T-000016 注釈の -- と & が、出力と Apply で変わる
 
