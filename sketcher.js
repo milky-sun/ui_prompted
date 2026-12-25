@@ -276,7 +276,11 @@ function migrate() {
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
     p.name = xmlSafe(p.name);
-    if (!p.name.trim()) p.name = "Page " + (i + 1);   // the Markdown needs a heading / Markdown 需要标题
+    if (!p.name.trim()) {     // the Markdown needs a heading, and links go by name / Markdown 需要标题，链接按页名解析
+      let n = i + 1;
+      while (project.pages.some(q => q.name === "Page " + n)) n++;
+      p.name = "Page " + n;
+    }
     p.memos.forEach(m => { m.text = xmlSafe(m.text); });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
@@ -1691,18 +1695,20 @@ function parseMarkdown(md) {
     const bodyTxt = nl >= 0 ? part.slice(nl + 1) : "";
     const page = { id: id("p"), name: header || ("Page " + n), isHome: false, elements: [], memos: [], canvasW: CFG.defaultCanvas.w, canvasH: CFG.defaultCanvas.h };
 
-    // the block ends at a line that starts with ```; the same characters inside a line are part of a text
-    // 代码块在以 ``` 开头的行结束；行内的 ``` 是文字的一部分（后一种写法用于手写的单行块）
-    const xmlM = bodyTxt.match(/```xml\s*([\s\S]*?)\n {0,3}```/) || bodyTxt.match(/```xml\s*([\s\S]*?)```/);
+    // the block ends at a line that starts with ```, or right after </screen> at the end of a line (hand-written);
+    // the same characters elsewhere inside a line are part of a text
+    // 代码块在以 ``` 开头的行结束，或在行末的 </screen>``` 处结束（手写）；行内其他位置的 ``` 是文字的一部分
+    const xmlM = bodyTxt.match(/```xml\s*([\s\S]*?)(?:\n {0,3}```|(<\/screen>)[ \t]*```[ \t]*(?=\r?\n|$))/) || bodyTxt.match(/```xml\s*([\s\S]*?)```/);
     if (xmlM) {
       // <screen name> holds the exact name; the heading wins only if it was edited by hand
       // <screen name> 是准确的页名；只有标题被手工改过时才以标题为准
-      const exact = parseScreen(xmlM[1], page, id, linkFix, refFix), shown = oneLine(exact);
+      const exact = parseScreen(xmlM[1] + (xmlM[2] || ""), page, id, linkFix, refFix), shown = oneLine(exact);
       if (shown && (shown === heading || shown === heading.replace(/\s*\(entry point\)$/, ""))) page.name = exact;
     }
 
-    // after the xml block only: a text of an element may look like this heading / 只在 xml 块之后找，元素文字可能与此标题相同
-    const memoM = (xmlM ? bodyTxt.slice(xmlM.index + xmlM[0].length) : bodyTxt).match(/^###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$(?![\s\S]))/m);
+    // outside the xml block only: a text of an element may look like this heading / 只在 xml 块之外找，元素文字可能与此标题相同
+    const rest = xmlM ? bodyTxt.slice(0, xmlM.index) + "\n" + bodyTxt.slice(xmlM.index + xmlM[0].length) : bodyTxt;
+    const memoM = rest.match(/^[ \t]*###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$(?![\s\S]))/m);
     if (memoM) {
       memoM[1].split("\n").forEach(ln => {
         const mm = ln.match(/^-\s*`?@\((\d+),\s*(\d+)\)`?\s*(.*)$/);
