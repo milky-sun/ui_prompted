@@ -136,4 +136,15 @@
 - hold: `next-run`
 - SoT: tests/app.js
 
+### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
+
+- status: `open`
+- blockedBy: `—`
+- order: 72
+- origin: `found`
+- body: T-000013 で Import HTML の分は直した。Code 表示で未適用の編集があるときに、＋ New・Template・ページの削除や複製・JSON の Import・Clear を行い、その後 Apply すると、古い Code 欄の内容で全体が置き換わり、間の変更が警告なしに消える。⌘/Ctrl+Z で戻る
+- acceptance: 未適用の編集がある Code 表示で上の各操作を行い、その後 Apply しても、編集と操作の両方が残るか、操作の前に Apply か Discard を選ばせる。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
