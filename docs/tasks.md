@@ -38,7 +38,7 @@
 
 ### T-000012 取り込んだ内容が、保存と出力でそのまま残るようにする
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 45
 - origin: `review`
@@ -51,6 +51,7 @@
 - note 2026-12-26: 見直し 1 回目（3 観点）の修理の計画。共通の原因は、Markdown が「組は 1 か所にまとまる」「文は 1 行で終わる」と仮定して書き、読み戻しでは見出しとメモを文の中からも探すこと。まず書き方を直す: 組は連続する分ごとに <group> を書き、分かれるときだけ同じ id を付ける（T-000023）。次に、行を区切る文字はすべて文字参照にし、メモは xml のブロックの後だけで探す（T-000024。題名の長さもここ）。観察は、要素の順と PNG の比較、2 回目の往復で Markdown が同じこと
 - note 2026-12-26: 見直し 2 回目（3 観点）: 範囲内の害は 1 件（T-000029）。コードだけの観点は、乱数の project 3997 件の往復で不一致 0 件。これを直した後にもう一度だけ見て、害があれば次の run に回し、この親は質問を付けて block する
 - note 2026-12-26: 直した所をもう一度だけ見た結果（1 人、コードだけ）: 新しい害は 0 件
+- result 2026-12-26: 子 12 件が終わり、完了条件のテスト（tests/import.js の awkward import）は commit 28ff681・fac6dbd・760d234・0102252。別の agent の判定は 4 回目で満たす。1〜3 回目は、テストの比較が浅く、画面・PNG・ui.json の食い違いを見逃すとして不合格だった。見直しは 2 回（3 観点ずつ）、最後に直した所を 1 人が見て害 0 件。ui.json の states・constraint・memos は、このテストでは設計と直接比べていない。node tests/run.mjs は失敗 0
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
@@ -264,5 +265,27 @@
 - acceptance: (1)(2) の操作で、⌘Z が前の設計のコードを出さない。flushEditSnap() の経路も含めてテストで確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: sketcher.js
+
+### T-000031 テストの実行が、ページが固まると終わらず、途中で止めると一時 folder が残る
+
+- status: `open`
+- blockedBy: `—`
+- order: 60
+- origin: `review`
+- body: 判定役と見直し役の 2 人が、tests/run.mjs が返らない場面に当たった（1 回は製品のコードを壊した写し、1 回は壊していない写しで原因不明。再実行では通った）。send() に時間制限が無いためと推定（未確認）。止めた後、一時 folder の ui_prompted-test-* が残る
+- acceptance: 固まったページがあっても 1 分以内に失敗として終わり、途中で止めたとき（SIGINT・SIGTERM）も一時 folder が残らないことを、写しで確かめる
+- hold: `next-run`
+- SoT: tests/run.mjs
+
+### T-000032 複数の出力を比べるテストは、判定に出す前に出力ごとに 1 回壊して確かめると、テストの決まりに書く
+
+- status: `open`
+- blockedBy: `—`
+- order: 70
+- origin: `review`
+- body: 振り返りの 3 番。T-000012 の判定が 4 回かかった。実装役が、前後の一致だけを見るテストを『確かめた』と考えていた。壊して試せば最初の 1 回で分かった
+- acceptance: テストの書き方を決めている文書に 1〜2 行で入り、ほかの文書と矛盾しない
+- hold: `next-run`
+- SoT: CLAUDE.md
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
