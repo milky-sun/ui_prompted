@@ -267,6 +267,12 @@ function ensureNames(page) {
   missing.forEach(e => { e.name = uniqueName(used, e.name || e.type + "-1"); used.add(e.name); });
 }
 
+// "Page n" that no page has yet; links go by name, so two pages must not share one / 未被占用的 "Page n"（链接按页名解析，不能重名）
+function freePageName(pages, n) {
+  while (pages.some(q => q.name === "Page " + n)) n++;
+  return "Page " + n;
+}
+
 // fill defaults for old data / 兼容旧数据
 function migrate() {
   if (!project.pages) return;
@@ -276,11 +282,7 @@ function migrate() {
     if (!p.canvasH) p.canvasH = CFG.defaultCanvas.h;
     if (!p.memos) p.memos = [];
     p.name = xmlSafe(p.name);
-    if (!p.name.trim()) {     // the Markdown needs a heading, and links go by name / Markdown 需要标题，链接按页名解析
-      let n = i + 1;
-      while (project.pages.some(q => q.name === "Page " + n)) n++;
-      p.name = "Page " + n;
-    }
+    if (!p.name.trim()) p.name = freePageName(project.pages, i + 1);   // the Markdown needs a heading / Markdown 需要标题
     p.memos.forEach(m => { m.text = xmlSafe(m.text); });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
@@ -1426,9 +1428,7 @@ document.addEventListener("click", (e) => {
   if (act === "newpage") {
     // no dialog: add the page, then let its name be edited in the list / 不弹窗：先建页，再在列表里内联改名
     snapshot();
-    let n = project.pages.length + 1;
-    while (project.pages.some(q => q.name === "Page " + n)) n++;
-    const p = createPage("Page " + n);
+    const p = createPage(freePageName(project.pages, project.pages.length + 1));
     project.activePageId = p.id; renamingPageId = p.id; clearSel(); render();
   } else if (act === "template") {
     const b = btn.getBoundingClientRect();
@@ -1693,7 +1693,7 @@ function parseMarkdown(md) {
     const heading = (nl >= 0 ? part.slice(0, nl) : part).trim();
     const header = heading.replace(/\((entry point|Home)\)\s*$/i, "").trim();
     const bodyTxt = nl >= 0 ? part.slice(nl + 1) : "";
-    const page = { id: id("p"), name: header || ("Page " + n), isHome: false, elements: [], memos: [], canvasW: CFG.defaultCanvas.w, canvasH: CFG.defaultCanvas.h };
+    const page = { id: id("p"), name: header, isHome: false, elements: [], memos: [], canvasW: CFG.defaultCanvas.w, canvasH: CFG.defaultCanvas.h };
 
     // the block ends at a line that starts with ```, or right after </screen> at the end of a line (hand-written);
     // the same characters elsewhere inside a line are part of a text
@@ -1718,6 +1718,7 @@ function parseMarkdown(md) {
     proj.pages.push(page);
   });
 
+  proj.pages.forEach((p, i) => { if (!p.name.trim()) p.name = freePageName(proj.pages, i + 1); });   // when all other names are known
   const byName = (nm) => proj.pages.find(p => p.name === nm);
   linkFix.forEach(({ el, name }) => { const p = byName(name); el.linkTo = p ? p.id : null; });
   refFix.forEach(({ el, name }) => { const p = byName(name); el.ref = p ? p.id : null; });
