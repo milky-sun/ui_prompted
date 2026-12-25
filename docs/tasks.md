@@ -110,7 +110,7 @@
 
 ### T-000018 題名に改行があると、Apply で iframe のリンクが切れる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 60
 - parent: `T-000012`
