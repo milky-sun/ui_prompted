@@ -34,7 +34,8 @@ The only place for design decisions and the data model. **Read it before changin
 - **语义名 name（Issue #2）**: 每个元素有**页内唯一**的 `name`（自动 `type-n`，可改）。`cleanName()` 去掉 `<>&"'` 和反引号、空白转 `-`；`uniqueName()` 冲突时加序号；`ensureNames(page)` 在 `migrate()` 里补全旧数据并去重（先出现者保留）。新增元素的途径（复制/拍平/模板/HTML 导入）都要保证唯一。
 - **状态 states（Issue #2）**: 元素属性而非独立元素（避免画布膨胀）。`states[]` = 除默认外**需要实现**的状态（`STATES`: empty/loading/error/disabled），不是"当前显示的状态"。画布右下角画紫色徽标，导出 `states="loading,error"`。
 - **约束 constraint（Issue #3）**: `fixed` | `flexible`（默认）。Markdown 只在 fixed 时写属性；JSON 总是写。
-- **元素注释 element note**: 每个元素可写 `note`，导出时作为紧邻该元素上方的 XML 注释行 `<!-- … -->`（AI 易读，且与元素强绑定）。区别于画面级的 Vibe Memo。
+- **元素注释 element note**: 每个元素可写 `note`，导出时作为紧邻该元素上方的 XML 注释行 `<!-- … -->`（AI 易读，且与元素强绑定）。区别于画面级的 Vibe Memo。含 `--` 的注释不能放进 XML 注释，改写为该元素的 `note="…"` 属性（内容原样保留）。
+  A note that contains `--` cannot be an XML comment; it is written as the attribute `note="…"` instead, unchanged.
 
 ## 输出与解析 / Output and parsing
 

@@ -113,6 +113,15 @@ try{
   pg.elements.forEach(e=>{e.color="#ffffff";}); ok("white text is written out",["text","icon"].every(t=>own.includes(t))&&own.every(t=>md()[t]==="#ffffff"&&ui()[t]==="#ffffff")&&none.every(t=>md()[t]===undefined&&ui()[t]===undefined),[md(),ui()]);
   const old=strip(project); project=parseMarkdown(buildMarkdown()); migrate(); ok("white survives the Markdown round trip",strip(project)===old);
   project=parseMarkdown(buildMarkdown().replace(/ color="[^"]*"/g,"")); migrate(); ok("older Markdown without the white color reads as before",project.pages[0].elements.every(e=>e.color==="#ffffff"));}
+ // notes come back as they were, and the XML is read correctly by any XML parser
+ {freshProject(); migrate(); const pg=activePage(), notes=["a.card--big → https://example.com/?a=1&b=2","https://example.com/?a=1&amp;b=2&copy=3","--","-- start & end --","a - b - c-","<!-- \"quoted\" & 'x' --> <b>","plain","&#45;&","R&D"];
+  notes.forEach((n,i)=>{addElement(i%3===2?"include":"text",100,40+i*20); pg.elements.at(-1).note=n;}); pg.elements.filter((e,i)=>i>5).forEach(e=>{e.groupId="g99";});
+  const got=()=>activePage().elements.map(e=>e.note), md=buildMarkdown(), xml=md.match(/```xml\n([\s\S]*?)```/)[1], doc=new DOMParser().parseFromString(xml,"application/xml");
+  const read=[...doc.querySelectorAll("text,include")].map(n=>{let p=n.previousSibling; while(p&&p.nodeType===3)p=p.previousSibling; return n.getAttribute("note")??(p&&p.nodeType===8?p.data.trim():"");});
+  ok("notes: the exported XML is valid and holds them exactly",!doc.querySelector("parsererror")&&JSON.stringify(read)===JSON.stringify(notes),read);
+  project=parseMarkdown(md); migrate(); ok("notes: Markdown round trip",JSON.stringify(got())===JSON.stringify(notes),got()); ok("notes: a second round trip is the same",buildMarkdown()===md);
+  ok("notes: a plain one is still a comment",md.includes("<!-- plain -->")&&md.includes("<!-- R&D -->"));
+  project=parseMarkdown('## A\n```xml\n<screen><!-- old & note --><text name="t" text="a & b"/></screen>\n```'); migrate(); ok("bare & in older Markdown is still read",got()[0]==="old & note"&&activePage().elements[0].text==="a & b",activePage().elements[0]);}
  // HTML import
  if(window.HtmlImport){const f=new File(['<html><body><nav><a href=#>A</a><a href=#>B</a></nav><h1>Hi</h1><form><input placeholder=x><select><option>o</option></select><input type=checkbox><button>Go</button></form></body></html>'],"a.html",{type:"text/html"});
   freshProject(); const res=await HtmlImport.importHtmlFiles([f],{canvasW:1280,htmlFile:f}); applyHtmlImport(res); ok("html import names",activePage().elements.length>=5&&uniq(activePage())&&activePage().elements.every(e=>Array.isArray(e.states)),activePage().elements);}

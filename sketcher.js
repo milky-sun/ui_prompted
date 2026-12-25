@@ -1566,9 +1566,10 @@ function colorChosen(el) {
 // one element's XML line(s) with the given indent / 单个元素的 XML 行
 function emitEl(el, ind) {
   let s = "";
-  if (el.note && el.note.trim()) {
-    s += `${ind}<!-- ${el.note.replace(/\r?\n/g, " ").replace(/--+/g, "—").trim()} -->\n`;
-  }
+  // the note is a comment above the element; "--" is not allowed in a comment, such a note becomes an attribute
+  // 注释写在元素上方；XML 注释里不能有 "--"，这时改写为 note 属性
+  const note = (el.note || "").replace(/\r?\n/g, " ").trim(), asAttr = note.includes("--");
+  if (note && !asAttr) s += `${ind}<!-- ${note} -->\n`;
   let attrs;
   const nm = `name="${esc(el.name)}"`;
   if (el.type === "include") {
@@ -1583,6 +1584,7 @@ function emitEl(el, ind) {
     if (el.linkTo) attrs.push(`link="${esc(pageNameById(el.linkTo))}"`);
   }
   if (el.constraint === "fixed") attrs.push(`constraint="fixed"`);
+  if (asAttr) attrs.push(`note="${esc(note)}"`);
   s += `${ind}<${el.type} ${attrs.join(" ")}/>\n`;
   return s;
 }
@@ -1690,7 +1692,9 @@ function parseMarkdown(md) {
 }
 
 function parseScreen(xml, page, id, linkFix, refFix) {
-  xml = xml.replace(/&(?!(?:#\d+|#x[\da-f]+|amp|lt|gt|quot|apos);)/gi, "&amp;");   // tolerate a bare & (hand-written or older exports)
+  // tolerate a bare & (hand-written or older exports); comments are left alone, & is plain text there
+  // 容忍裸 &（手写或旧导出）；注释里的 & 本来就是普通文字，不动
+  xml = xml.replace(/<!--[\s\S]*?-->|&(?!(?:#\d+|#x[\da-f]+|amp|lt|gt|quot|apos);)/gi, m => m === "&" ? "&amp;" : m);
   const doc = new DOMParser().parseFromString("<root>" + xml + "</root>", "application/xml");
   if (doc.querySelector("parsererror")) throw new Error("XML parse error in " + page.name);
   const screen = doc.querySelector("screen") || doc.documentElement;
@@ -1705,7 +1709,7 @@ function parseScreen(xml, page, id, linkFix, refFix) {
     const el = {
       id: id("e"), type,
       x: num("x", 0), y: num("y", 0), w: num("w", 100), h: num("h", 40),
-      text: node.getAttribute("text") || "", note,
+      text: node.getAttribute("text") || "", note: node.getAttribute("note") || note,
       textPos: node.getAttribute("textpos") || null,
       color: node.getAttribute("color") || "#ffffff",
       opacity: node.getAttribute("opacity") != null ? parseFloat(node.getAttribute("opacity")) : 1,
