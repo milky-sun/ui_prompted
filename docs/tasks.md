@@ -156,7 +156,7 @@
 
 ### T-000022 取り込むページの測定で、外部へ読みに行かない
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 80
 - parent: `T-000012`
