@@ -170,7 +170,7 @@
 
 ### T-000023 組の要素が交互に並ぶとき、Apply と Markdown で重なり順が変わる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 90
 - parent: `T-000012`
