@@ -26,7 +26,7 @@
 
 ### T-000011 暗い底色のボタンと入力欄の文字を、草図でも読めるようにする
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 44
 - origin: `found`
