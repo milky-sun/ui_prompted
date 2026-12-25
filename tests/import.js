@@ -56,6 +56,7 @@ try{
   setMode("code"); type(codeArea.value.replace('text="Button"','text="Edited"')); applyHtmlImport(res); ok("code view with edits: import keeps both",!codeDirty&&all()==="Edited,Imported text"&&codeArea.value.includes("Edited"),all());
   $("#cApply").click(); ok("code view with edits: import, then Apply",project.pages.length===2&&all()==="Edited,Imported text",all()); undo(); undo(); undo(); ok("code view with edits: undo goes back to the start",JSON.stringify(project)===start,all());
   setMode("code"); const bad="## x\n```xml\n<screen><a></screen>\n```"; type(bad); applyHtmlImport(res); ok("code view with broken edits: nothing imported, edits kept",JSON.stringify(project)===start&&codeArea.value===bad&&codeDirty,all());
+  applyHtmlImport({pages:[],warnings:[]}); ok("code view with edits: an empty import leaves them alone",codeArea.value===bad&&codeDirty&&JSON.stringify(project)===start);
   setMode("code"); ok("Code button keeps unapplied edits",codeArea.value===bad&&codeDirty); discardCode(); setMode("visual");}
  // warnings panel
  const panel=()=>document.querySelector("#importWarnings"), items=()=>[...panel().querySelectorAll("li")].map(l=>l.textContent), page=[{key:"pg0",name:"P",elements:[{type:"text",x:0,y:0,w:50,h:20,text:"a"}],suggestedW:1280,suggestedH:800}];
