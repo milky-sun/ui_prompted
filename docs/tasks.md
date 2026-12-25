@@ -110,7 +110,7 @@
 
 ### T-000018 題名に改行があると、Apply で iframe のリンクが切れる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 60
 - parent: `T-000012`
@@ -118,6 +118,7 @@
 - body: prepareHtmlFile が題名の改行を畳まない。往復でページ名が途中で切れて重複し、linkTo が null になる。「(Home)」で終わる題名も往復で変わる
 - acceptance: 改行を含む題名と「(Home)」で終わる題名の取り込みで、往復の後もページ名とリンクが変わらない。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit b9b5ed4。取り込む題名を 1 行にし、読み戻しでは <screen name> の名前を使う（見出しを手で直したときだけ見出しを使う）。「Shop: Home」のような題名のページをホームにしたとき、別のページがホームになる誤りも直した。別の agent の判定で全節を満たす。写しを 7 通り壊して 4 通りが赤。赤にならない 3 通りのうち 2 つは、改行入りの名前が保存済みのデータにだけ効く所で、判定役が手で試して名前とリンクが保たれた。node tests/run.mjs は失敗 0
 
 ### T-000019 パスワード欄の値を取り込まない
 
