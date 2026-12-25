@@ -227,7 +227,7 @@
 
 ### T-000028 修理で、手書きの Markdown のメモが読まれなくなり、名前を補ったページが重複する
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 110
 - parent: `T-000012`
