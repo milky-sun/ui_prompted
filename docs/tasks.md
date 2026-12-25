@@ -35,6 +35,7 @@
 - body: CLAUDE.md の以前の TODO から移した。①実際のサイトで、要素への割り当て規則としきい値を見直す ②取り込みの警告は今 console にだけ出るので、画面のパネルに出す（UI の文字は英語）
 - acceptance: ①種類の違う実際のページ 3 件以上（選んだものを note に書く）を取り込み、ページごとに誤った割り当てと直した規則が記録されている ②警告が 1 件以上出る取り込みで、全件が画面に表示され、0 件なら何も出ない ③node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- note 2026-12-25: 取り込んだページ 5 件: news.ycombinator.com（一覧）、en.wikipedia.org/wiki/Website_wireframe（記事）、docs.python.org/3/library/json.html（技術文書）、getbootstrap.com の Pricing 例（料金）と Checkout 例（フォーム）。誤りと規則の表は docs/design.md の Import HTML。1 回目の判定で、5 ページ以外の普通の書き方で悪くなる所が 6 件見つかり、直してテストを足した
 
 ### T-000006 文書を tidy-docs で整理する
 
@@ -55,6 +56,17 @@
 - origin: `found`
 - body: docs/design.md は「今後 alert/prompt/confirm で中断しない」と決めているが、sketcher.js に 4 か所残る（新しいページの名前・未適用の code・全消去・code の再生成）。それ以前からあるもので、壊れてはいない
 - acceptance: sketcher.js と各 design ページに alert/prompt/confirm の呼び出しが 0 件で、4 つの操作がそれぞれ画面内の操作で行え、消えるものは ⌘/Ctrl+Z で戻せる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000011 暗い底色のボタンと入力欄の文字を、草図でも読めるようにする
+
+- status: `open`
+- blockedBy: `—`
+- order: 44
+- origin: `found`
+- body: webpage_design.html と sketcher.js の button・input・select などは文字を濃い色で描く。底色を暗くすると（手で色を選んだときも、Import HTML で取り込んだときも）読めない。例: 青いボタンの中の黒い文字。T-000004 の比較で気付いた。以前からの動作
+- acceptance: 底色が暗いとき文字が明るい色で描かれ、明るいとき今のままであることを、文字を持つ全種類の要素についてテストが確かめる。書き出す PNG も同じ。node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: sketcher.js
 
