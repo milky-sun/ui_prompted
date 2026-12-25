@@ -86,7 +86,7 @@
 
 ### T-000016 注釈の -- と & が、出力と Apply で変わる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 40
 - parent: `T-000012`
