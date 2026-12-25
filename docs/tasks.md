@@ -98,7 +98,7 @@
 
 ### T-000017 文にバッククォート 3 つか制御文字があると、Code の Apply ができない
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 50
 - parent: `T-000012`
