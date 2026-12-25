@@ -62,7 +62,7 @@
 
 ### T-000014 絵文字の途中で文字列を切り、PNG と Code の Apply が失敗する
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 20
 - parent: `T-000012`
