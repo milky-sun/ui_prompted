@@ -111,6 +111,7 @@ function primarySel() { return selObjs()[0] || null; }
 let memoVisible = true;
 let mode = "visual";       // 'visual' | 'code' | 'preview'
 let codeDirty = false;     // code edited but not applied / 代码已改未应用
+let codeDiscarded = null;  // code edits thrown away by the last action; ⌘/Ctrl+Z brings them back / 最近丢弃的代码编辑，可撤销找回
 let zoom = 1;              // canvas zoom factor / 画布缩放倍数
 let zoomFit = true;        // auto-fit to window / 自动适应窗口
 let clipboard = [];        // copied elements / 剪贴板（元素副本）
@@ -174,6 +175,7 @@ const undoStack = [], redoStack = [];
 const HMAX = 100;
 // capture the current state BEFORE a mutating action / 在改动前快照
 function snapshot() {
+  codeDiscarded = null;    // a later change of the design: the discarded text no longer fits / 之后设计已变，丢弃的文本作废
   undoStack.push(JSON.stringify(project));
   if (undoStack.length > HMAX) undoStack.shift();
   redoStack.length = 0;
@@ -186,6 +188,7 @@ function restoreState(json) {
   render();
 }
 function undo() {
+  if (codeDiscarded !== null) { restoreCode(); return; }
   if (!undoStack.length) { toast("Nothing to undo"); return; }
   redoStack.push(JSON.stringify(project));
   restoreState(undoStack.pop());
@@ -1374,8 +1377,12 @@ document.addEventListener("click", (e) => {
   if (!btn) return;
   const act = btn.dataset.act;
   if (act === "newpage") {
-    const name = prompt("New page name:", "Page " + (project.pages.length + 1));
-    if (name !== null) { snapshot(); const p = createPage(name.trim() || undefined); project.activePageId = p.id; clearSel(); render(); }
+    // no dialog: add the page, then let its name be edited in the list / 不弹窗：先建页，再在列表里内联改名
+    snapshot();
+    let n = project.pages.length + 1;
+    while (project.pages.some(q => q.name === "Page " + n)) n++;
+    const p = createPage("Page " + n);
+    project.activePageId = p.id; renamingPageId = p.id; clearSel(); render();
   } else if (act === "template") {
     const b = btn.getBoundingClientRect();
     openTemplateMenu(b.left, b.bottom + 4);
@@ -1384,7 +1391,9 @@ document.addEventListener("click", (e) => {
   } else if (act === "import") {
     $("#fileInput").click();
   } else if (act === "clear") {
-    clearAll();
+    // a second click in the menu instead of a dialog / 用菜单里的第二次点击代替确认框
+    const b = btn.getBoundingClientRect();
+    openPopmenu(b.left, b.bottom + 4, [{ label: "🗑 Clear all pages and elements", danger: true, action: clearAll }]);
   } else if (act === "view") {
     setMode(btn.dataset.mode);
   } else if (act === "link") {
@@ -1431,11 +1440,7 @@ $("#canvasH").addEventListener("change", (e) => { const v = parseInt(e.target.va
 
 // ---- view mode switch / 视图切换 ----
 function setMode(m) {
-  if (mode === "code" && m !== "code" && codeDirty) {
-    if (confirm("Unapplied code edits. Apply to design?\n(Cancel = discard)")) {
-      if (!applyCode()) return; // parse failed → stay in code
-    } else { codeDirty = false; }
-  }
+  if (mode === "code" && m !== "code" && codeDirty) { askUnapplied(m); return; }   // stay in code until the user chooses
   mode = m;
   document.body.className = "mode-" + m;
   document.querySelectorAll('[data-act="view"]').forEach(b => b.classList.toggle("active", b.dataset.mode === m));
@@ -1443,6 +1448,27 @@ function setMode(m) {
   if (m === "code") renderCode();
   render();
   if (m === "preview") toast("Preview: click 🔗 elements to jump");
+}
+
+// leaving the Code view with unapplied edits: choose in a menu; closing the menu stays in Code
+// 带着未应用的编辑离开 Code 视图：在菜单里选择；关掉菜单则留在 Code
+function askUnapplied(m) {
+  const btn = [...document.querySelectorAll('[data-act="view"]')].find(b => b.dataset.mode === m && b.offsetParent);
+  const at = btn ? btn.getBoundingClientRect() : { left: window.innerWidth / 2 - 100, bottom: 56 };
+  openPopmenu(at.left, at.bottom + 4, [
+    { label: "✓ Apply edits to design", action: () => { if (applyCode()) setMode(m); } },   // parse failed → stay in code
+    { label: "✕ Discard edits", danger: true, action: () => { discardCode(); setMode(m); toast("Edits discarded — ⌘/Ctrl+Z to restore"); } },
+  ]);
+}
+// discarded code edits are kept until the design changes, so they can be brought back
+// 丢弃的代码编辑保留到设计下一次变化为止，可以找回
+function discardCode() { codeDiscarded = codeArea.value; codeDirty = false; }
+function restoreCode() {
+  const text = codeDiscarded;
+  codeDiscarded = null;
+  if (mode !== "code") setMode("code");
+  codeArea.value = text; updateHighlight(); codeDirty = true;
+  toast("Code edits restored");
 }
 
 // ====================================================================
@@ -1453,9 +1479,8 @@ function exportJSON() {
   toast("Exported JSON");
 }
 
-// reset the whole project to a blank state (confirm + undoable) / 清空全部（确认+可撤销）
+// reset the whole project to a blank state (undoable) / 清空全部（可撤销）
 function clearAll() {
-  if (!confirm("Clear everything?\nThis removes ALL pages and elements.\n(You can still undo with ⌘/Ctrl+Z)")) return;
   snapshot();
   freshProject();
   clearSel();
@@ -1701,12 +1726,12 @@ function applyCode() {
   }
 }
 
-codeArea.addEventListener("input", () => { codeDirty = true; updateHighlight(); });
+codeArea.addEventListener("input", () => { codeDirty = true; codeDiscarded = null; updateHighlight(); });
 codeArea.addEventListener("scroll", () => { codeHl.parentElement.scrollTop = codeArea.scrollTop; codeHl.parentElement.scrollLeft = codeArea.scrollLeft; });
 $("#cApply").onclick = () => { if (applyCode()) { setMode("visual"); } };
 $("#cRegen").onclick = () => {
-  if (codeDirty && !confirm("Discard edits and regenerate?")) return;
-  renderCode(); toast("Regenerated");
+  if (!codeDirty) { renderCode(); toast("Regenerated"); return; }
+  discardCode(); renderCode(); toast("Regenerated — ⌘/Ctrl+Z restores your edits");
 };
 $("#cCopy").onclick = () => copyText(codeArea.value);
 $("#cDownload").onclick = () => { download(new Blob([codeArea.value], { type: "text/markdown" }), CFG.mdFilename); toast("Downloaded"); };
@@ -1747,9 +1772,14 @@ function fallbackCopy(t) {
 // ====================================================================
 document.addEventListener("keydown", (e) => {
   const typing = document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA";
-  if (typing || mode !== "visual") return;
   const mod = e.metaKey || e.ctrlKey;   // ⌘ (Mac) or Ctrl (Windows) / 跨平台
   const k = e.key.toLowerCase();
+  // bring back code edits that were just discarded; in the Code view only while nothing was typed since
+  // 找回刚丢弃的代码编辑；在 Code 视图里仅当之后没有再输入时
+  if (codeDiscarded !== null && mode !== "visual" && mod && k === "z" && !e.shiftKey && (mode === "code" ? !codeDirty : !typing)) {
+    e.preventDefault(); restoreCode(); return;
+  }
+  if (typing || mode !== "visual") return;
 
   // ---- undo / redo ----
   if (mod && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
@@ -1787,6 +1817,7 @@ document.addEventListener("keydown", (e) => {
 let editSnap = null;
 function flushEditSnap() {
   if (editSnap === null) return;
+  codeDiscarded = null;
   undoStack.push(editSnap);
   if (undoStack.length > HMAX) undoStack.shift();
   redoStack.length = 0;
