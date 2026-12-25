@@ -24,7 +24,7 @@ The only place for design decisions and the data model. **Read it before changin
   mdFilename/jsonFilename/notePlaceholder、palette（工具栏分组，由 `buildPalette()` 生成进 `#paletteGroups`）、
   `types{}`（每类型：label/w/h/text/color?/textPos?/posPicker?/`draw(g,el)`/`place(el,W,H,x,y)?` 自动吸附）。
   引擎合并为 `TYPES`（include 内置引擎：要访问 project 并递归 drawShapes）；未知类型画灰框 `? type` 兜底（跨页粘贴 md 不崩）。
-- **存储分离**: 每页用自己的键（见下方"数据结构"）。**file:// 的 localStorage 各页共享同一 origin，键不分离会互相覆盖**。
+- **存储分离**: 每页用自己的键（见下方"数据结构"）。键名不要改，否则读不到已保存的数据。**file:// 的 localStorage 各页共享同一 origin，键不分离会互相覆盖**。
 - **画布外框**: `#frame` + `.frame-phone`（圆角手机壳）/ `.frame-browser`（浏览器窗，`::before` 三圆点）。JS 不引用该 id。
 - **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
 - **页面模板 templates**: `APP_CONFIG.templates[]` = `{label,name,build(W,H)→元素数组}`，坐标按画布尺寸算。`applyTemplate()`：空页填入，否则新建页。
@@ -48,7 +48,7 @@ The only place for design decisions and the data model. **Read it before changin
 
 ## 交给 agent / Hand-over to agents
 
-- **AI 导出 agent export（Issue #3）**: `agent_export.js`（两页共用，在 sketcher.js 之后加载）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；今后 MCP 复用同一格式。
+- **AI 导出 agent export（Issue #3）**: `agent_export.js`（两页共用，在 sketcher.js 之后加载）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；MCP 读取同一格式。
   - 与项目 JSON（无损正本）不同，不能 Import。层级由 `agentTree()` 推断：编组 = 节点，其余归属"完全包含且先绘制的最小容器"（`CONTAINER_TYPES`）。
   - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
@@ -85,7 +85,7 @@ The only place for design decisions and the data model. **Read it before changin
 - **z-order**: `reorder(front|back|forward|backward)` 直接重排 `page.elements`（数组序=绘制序）。无图层面板（用户要求），分组为主要组织手段。
 - **吸附 snap**: `snapGrid`(默认开)+`GRID=8`。`smartSnap()` 把选区外框吸附到其他元素的边/中心和画布 0/中/满；命中画 `drawGuide()` 粉色参考线（`pointerup` 随 overlay 清除）；未命中则网格取整。缩放仅网格取整。工具栏 `data-act="snap"` 切换。
 - **复制/粘贴/复制副本**: `clipboard`（元素深拷贝），`cloneInto()` 重映射 groupId 为新 ID（保留粘贴内的编组）、偏移 +14、选中新元素。`copySel/pasteSel/duplicateSel`。
-- **撤销/重做 undo/redo**: `undoStack`/`redoStack` 存 `JSON.stringify(project)` 快照（上限 100）。`snapshot()` 在每个改动**之前**调用：离散动作内直接调；连续手势（拖拽/缩放）在 `pointermove` 首次移动时 `drag.snapped` 守卫调一次；属性输入用 `#props` 的 `focusin` 调一次；方向键微移 `!e.repeat` 时调。`restoreState()` 复原后 `migrate()`+健全化 activePageId+`clearSel`+`render`。
+- **撤销/重做 undo/redo**: `undoStack`/`redoStack` 存 `JSON.stringify(project)` 快照（上限 100）。`snapshot()` 在每个改动**之前**调用：离散动作内直接调；连续手势（拖拽/缩放）在 `pointermove` 首次移动时 `drag.snapped` 守卫调一次；属性输入不调 `snapshot()`：`#props` 的 `focusin` 只记下前态，首次真正修改时由 `flushEditSnap()` 入栈（避免空操作污染历史）；方向键微移 `!e.repeat` 时调。`restoreState()` 复原后 `migrate()`+健全化 activePageId+`clearSel`+`render`。
 - **快捷键（Mac/Win 双支持，`metaKey||ctrlKey`）**: Undo `Z`／Redo `⇧Z`·`Y`／Copy `C`／Paste `V`／Duplicate `D`／全选 `A`／编组 `G`·解组 `⇧G`／层级 `]`前 `[`后（`⇧`=置顶/置底）／方向键 1px·`⇧`+方向键 10px／Delete。**仅在 visual 模式且非输入聚焦时生效**（code 模式交给浏览器原生）。
 - **页面菜单 page menu**: PAGES 的 `⋯` 用非阻塞弹出菜单 `openPopmenu()`（Rename/Duplicate/Set as Home/Delete）。Rename 为列表内联输入（`renamingPageId`）；Delete 直接删（有 Undo，提示 ⌘/Ctrl+Z）。Duplicate 见 `duplicatePage()`（深拷贝+重映射 id/groupId）。**命名用复制时刻短 hash** `Name (xxxx)`（base36 末4位），并去掉旧的 `(hash)` 避免叠加——解决"多次复制都叫 X copy"的重名（Markdown 链接按页名解析，需唯一名）。**今后避免用 alert/prompt/confirm 打断用户**，优先弹出菜单/内联编辑。
 - **右键菜单 context menu**: 画布右键元素 → `openPopmenu()`（Copy/Duplicate/Paste/置顶/置底/Delete），复用同一弹出菜单。
