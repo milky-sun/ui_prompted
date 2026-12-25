@@ -86,7 +86,7 @@
 
 ### T-000016 注釈の -- と & が、出力と Apply で変わる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 40
 - parent: `T-000012`
@@ -94,6 +94,7 @@
 - body: emitEl が -- を — に替え、parseScreen が注釈の中の & を &amp; にする。取り込みは注釈に URL とクラス名を入れるので、AI に渡る URL が誤る
 - acceptance: -- と & を含む注釈が、Markdown の往復の後も元と同じ。出力の XML が正しく読める。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit 4b5f52b。注釈の中の & はそのまま、-- を含む注釈は note 属性に書く（XML のコメントに -- は書けないため）。別の agent の判定で全節を満たす。乱数の注釈 3000 件の往復で、-- と & による不一致は 0 件（残りの不一致 47 件はタブとバッククォート 3 つで、T-000017 で扱う）。写しを 5 通り壊してすべて赤。node tests/run.mjs は失敗 0
 
 ### T-000017 文にバッククォート 3 つか制御文字があると、Code の Apply ができない
 
