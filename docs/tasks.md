@@ -50,6 +50,7 @@
 - progress 2026-12-26: 子 8 件は終わり、完了条件のテストを tests/import.js に入れた（直す前の版では失敗する）。node tests/run.mjs は失敗 0。次の手: round-review（design・self-consistency・code-only）を 1 回行い、害を子として直してから、完了条件の判定をして閉じる
 - note 2026-12-26: 見直し 1 回目（3 観点）の修理の計画。共通の原因は、Markdown が「組は 1 か所にまとまる」「文は 1 行で終わる」と仮定して書き、読み戻しでは見出しとメモを文の中からも探すこと。まず書き方を直す: 組は連続する分ごとに <group> を書き、分かれるときだけ同じ id を付ける（T-000023）。次に、行を区切る文字はすべて文字参照にし、メモは xml のブロックの後だけで探す（T-000024。題名の長さもここ）。観察は、要素の順と PNG の比較、2 回目の往復で Markdown が同じこと
 - note 2026-12-26: 見直し 2 回目（3 観点）: 範囲内の害は 1 件（T-000029）。コードだけの観点は、乱数の project 3997 件の往復で不一致 0 件。これを直した後にもう一度だけ見て、害があれば次の run に回し、この親は質問を付けて block する
+- note 2026-12-26: 直した所をもう一度だけ見た結果（1 人、コードだけ）: 新しい害は 0 件
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
@@ -145,6 +146,7 @@
 - acceptance: visual 表示で keydown の ⌘/Ctrl+Z を送って戻ることをテストが確かめ、割り当てを外した写しでそのテストが赤になる。window["confirm"](...) の形を足した写しで検査が赤になる。node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: tests/app.js
+- note 2026-12-26: 判定役が見つけたテストの穴: migrate() の補う名前が後ろのページと重なる場合、新しいページのボタンの名前の重複、空白だけのページ名、要素の追加・削除だけでは差分に order が出ないこと
 
 ### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
 
@@ -214,6 +216,7 @@
 - acceptance: (1)〜(5) の入力で、往復の後も画面と同じ内容が残る。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: sketcher.js
+- note 2026-12-26: 見直しの追加（手書きの Markdown だけ）: メモの行の字下げ、見出しの前の全角空白、Vibe Memos の見出しが 2 つあるとき、閉じ記号の後ろに文字があるときは、メモが読まれない
 
 ### T-000027 Import HTML で、CSS の一部が元のページと違う効き方をする
 
@@ -241,7 +244,7 @@
 
 ### T-000029 ui.json に重なり順が残らず、順だけを変えても「変更なし」になる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 120
 - parent: `T-000012`
@@ -249,5 +252,6 @@
 - body: 見直し 2 回目で再現。ui.json は組と枠の入れ子で並べ直すので、間に挟まる要素との前後関係が消える。取り込みでは section ごとの組が交互に並びやすい。順だけを変えると、PNG と Markdown は変わるのに revision が同じで、Copy changes と MCP の get_changes が「変更なし」を返す。案: 要素ごとに番号を付けると、1 つ足すたびに全要素が変更になる。ページごとに、木の順と違うときだけ名前の並び（stacking）を足す。項目の追加なので version は上げない
 - acceptance: 組が交互に並ぶ設計と、枠・その子・間の要素の設計で、ui.json から描く順が分かり、順だけの変更で revision が変わり、差分に順が出る。木の順と同じときは何も増えない。examples の ui.json も今の形に合う。tests のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: agent_export.js
+- result 2026-12-26: commit 7a4e77b。描く順が木の順と違うページにだけ、名前の並び stacking を足した。順だけの変更で revision が変わり、差分の order に出る。guide に説明が 1 行増えた（examples の 3 件も更新、revision は同じ）。別の agent の判定で全項目を満たす、写しを壊して 5 通りとも赤。変更前に保存した基準と比べると、順が交互の設計では最初の 1 回だけ order が出る。node tests/run.mjs は失敗 0
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
