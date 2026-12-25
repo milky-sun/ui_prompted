@@ -48,6 +48,7 @@
 - note 2026-12-25: 修理の計画: 先に往復のテスト（親の完了条件）を書いて失敗を見る。次に T-000013（データが消える）、T-000014（出力が作れない。文字の切り方を 1 つの関数にまとめる）、T-000015（色の「未指定」の表し方。データ形式に関わるので案を比べてから）、T-000016 と T-000017（XML に書く文字の扱いを 1 か所にまとめる）、T-000018、T-000019 の順。観察は往復のテストと各子のテスト
 - note 2026-12-25: 同じ見直しで出た、害ではないが覚えておくこと: 画面外に隠した要素が端に重なる。oklch() の色が読めない。折り返す文の中の checkbox のラベルが二重。navbar のリンク文字のコンマで項目が分かれる。select は選択中でなく先頭を出す。保存の容量超過が画面に出ない。未確認: 測定用の iframe が CSS の @import や url() で外部へ読みに行く可能性（前提の「ネットワークを使わない」に関わるので、最初に確かめる）
 - progress 2026-12-26: 子 8 件は終わり、完了条件のテストを tests/import.js に入れた（直す前の版では失敗する）。node tests/run.mjs は失敗 0。次の手: round-review（design・self-consistency・code-only）を 1 回行い、害を子として直してから、完了条件の判定をして閉じる
+- note 2026-12-26: 見直し 1 回目（3 観点）の修理の計画。共通の原因は、Markdown が「組は 1 か所にまとまる」「文は 1 行で終わる」と仮定して書き、読み戻しでは見出しとメモを文の中からも探すこと。まず書き方を直す: 組は連続する分ごとに <group> を書き、分かれるときだけ同じ id を付ける（T-000023）。次に、行を区切る文字はすべて文字参照にし、メモは xml のブロックの後だけで探す（T-000024。題名の長さもここ）。観察は、要素の順と PNG の比較、2 回目の往復で Markdown が同じこと
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
@@ -166,5 +167,60 @@
 - acceptance: 外部を指す参照（CSS の @import と url()、フォント、poster、preload、refresh、picture、svg の image、iframe）を持つページを取り込んでも要求が 1 件も出ないことを、要求を記録する手元のサーバーを使うテストが確かめる。同じページを取り込みでなく普通に開くと要求が記録されることも確かめる。node tests/run.mjs がすべて通る
 - SoT: html_import.js
 - result 2026-12-26: commit 36391b0。変更前は、取り込むだけで外部への要求が出ていた（@import・背景・poster・preload・動画・音声・picture など）。測定用の文書に CSP を付け、data: 以外の読み込みをすべて止めた。手元のサーバーで 0 件を確認し、同じページを普通に開くと 18 件記録された。別の agent の判定で全節を満たす。写しを 6 通り壊して 5 通りが赤（link と meta http-equiv の削除だけは、外しても赤にならない）。node tests/run.mjs は失敗 0
+
+### T-000023 組の要素が交互に並ぶとき、Apply と Markdown で重なり順が変わる
+
+- status: `open`
+- blockedBy: `—`
+- order: 90
+- parent: `T-000012`
+- origin: `review`
+- body: buildMarkdown が組の要素を最初の 1 つの位置にまとめて書く。取り込みは幅優先なので、2 つの section の要素が交互に並び、読み戻すと順が変わる。前の section のボタンが次の section の底に隠れる（編集せずに Apply しただけで PNG が 10,101 画素変わった）。間に別の要素を挟んだ手作業の組でも起きる
+- acceptance: 2 つの section が交互に並び、ボタンが次の section に重なるページを取り込み、往復の後も要素の順・組・画像が変わらない。連続した組の書き方は今までどおり <group>。以前の Markdown も読める。tests のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+
+### T-000024 特殊な文字・注釈の改行・長い題名で、往復や package の内容が変わる
+
+- status: `open`
+- blockedBy: `—`
+- order: 100
+- parent: `T-000012`
+- origin: `review`
+- body: 見直しで再現したもの。(1) 文に U+2028 と「## 」が続くと、Apply でページが割れて要素が消える。(2) 文に「### Vibe Memos」があると、そのページのメモが消える。(3) 注釈の改行が Markdown で空白になり、ui.json と食い違う。href の改行も同じ。(4) 名前の無いページは Apply で要素が消える。(5) 題名が長いと package の中の PNG の名前が長すぎて、展開できない見込み
+- acceptance: (1)〜(4) の入力で、往復の後もページ・要素・メモ・注釈が変わらない。(5) 300 文字の題名でも、package の中の file 名が 255 byte 以内で重複しない。tests のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+
+### T-000025 JSON の Import が失敗しても元の project が上書きされ、成功しても元に戻せない
+
+- status: `open`
+- blockedBy: `—`
+- order: 1
+- origin: `review`
+- body: T-000012 の見直しで再現。sketcher.js の #fileInput の処理は、中身を確かめる前に project を差し替え、snapshot() も呼ばない。elements の無いページを持つ JSON を読み込むと「Import failed」と出るが、壊れた project が localStorage に保存され、次の起動も失敗する見込み（起動の失敗は未確認）。Code 表示の未適用の編集も残り、Apply すると読み込んだ設計が古い設計で置き換わる。保存した project が失われる害なので、先に扱う
+- acceptance: 壊れた JSON を読み込んだ後、画面と localStorage の project が読み込む前と同じ。正しい JSON の読み込みは ⌘/Ctrl+Z で戻る。Code 表示に未適用の編集があっても、読み込んだ設計が Apply で消えない。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000026 取り込み以外で、Markdown の往復により失われるものを無くす
+
+- status: `open`
+- blockedBy: `—`
+- order: 101
+- origin: `review`
+- body: T-000012 の見直しで再現。編集していない Code を Apply しただけでも起きる。(1) 同じ名前のページがあると、リンクが別のページに付け替わる。(2) 見出しだけを直してページ名を変えると、そのページへのリンクが消える。(3) include の不透明度が Markdown と ui.json に出ず、1 に戻る。(4) メモの改行と大きさが失われる。(5) color の無い古い見出しが白になる。案: 編集されていない Code の Apply では何もしない
+- acceptance: (1)〜(5) の入力で、往復の後も画面と同じ内容が残る。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000027 Import HTML で、CSS の一部が元のページと違う効き方をする
+
+- status: `open`
+- blockedBy: `—`
+- order: 102
+- origin: `review`
+- body: T-000012 の見直しで再現。docs/review-profile.md の害の種類には当たらないが、警告なしに結果が変わる。(1) media=print の stylesheet が通常の CSS として効く。(2) @import した CSS に $' があると置換が壊れる。(3) <style> の中の @import は、選んだ file にあっても使われず、警告も出ない。https の stylesheet も警告なしで外れる。(4) 白い底の footer・header・video が、既定の濃い色で描かれる
+- acceptance: (1)〜(3) は、元のページと同じ効き方になるか警告が出る。(4) は、白い底のまま描かれる。tests/import.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
