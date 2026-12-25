@@ -93,15 +93,16 @@
 
 ### T-000009 手元の commit を push する
 
-- status: `blocked`
-- blockedBy: `user`
-- pending: `T-000009-1.md`
+- status: `done`
+- blockedBy: `—`
 - order: 42
 - origin: `user`
 - body: 2026-12-25 の、作業の進め方をそろえた commit がまだ push されていない（git log origin/main..HEAD で分かる）。この repo は公開なので、台帳・問い・memory/ も公開される。user は公開してよいと答え、名前などの検査では、足した行に該当は無かった。push の指示はまだ無い
 - acceptance: node tests/run.mjs がすべて通った後に push し、git status -sb に ahead が出ない
 - SoT: CLAUDE.md
 - progress 2026-12-25: push の指示を待つ
+- progress 2026-12-25: 2026-12-25 user の答え: A（公開 repo の main へ push してよい）。README の個人の連絡先は消す。CLAUDE.md からもアカウント名を外した
+- result 2026-12-25: 2026-12-25: node tests/run.mjs は全部通過。push の後、origin/main は 4069a56 で、git status -sb に ahead は出なかった
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
 
