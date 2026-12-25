@@ -71,4 +71,101 @@
 - hold: `next-run`
 - SoT: sketcher.js
 
+### T-000012 取り込んだ内容が、保存と出力でそのまま残るようにする
+
+- status: `open`
+- blockedBy: `—`
+- order: 45
+- origin: `review`
+- body: 2026-12-25 の run の最後の見直し（コードだけを読む観点、対象 8941944）で見つかった害をまとめて直す親。原因の多くは、取り込んだ任意の文字が Markdown・XML・PNG の往復を通ることをテストしていなかったこと
+- acceptance: 子がすべて終わり、絵文字・連続するハイフン・& 付き URL・バッククォート 3 つ・制御文字・改行入りの題名・白い文字を含む 1 つの取り込みで、画面・Markdown の往復・ui.json・PNG・package の内容が食い違わないことを 1 つのテストが確かめる
+- hold: `next-run`
+- SoT: html_import.js
+- note 2026-12-25: 修理の計画: 先に往復のテスト（親の完了条件）を書いて失敗を見る。次に T-000013（データが消える）、T-000014（出力が作れない。文字の切り方を 1 つの関数にまとめる）、T-000015（色の「未指定」の表し方。データ形式に関わるので案を比べてから）、T-000016 と T-000017（XML に書く文字の扱いを 1 か所にまとめる）、T-000018、T-000019 の順。観察は往復のテストと各子のテスト
+- note 2026-12-25: 同じ見直しで出た、害ではないが覚えておくこと: 画面外に隠した要素が端に重なる。oklch() の色が読めない。折り返す文の中の checkbox のラベルが二重。navbar のリンク文字のコンマで項目が分かれる。select は選択中でなく先頭を出す。保存の容量超過が画面に出ない。未確認: 測定用の iframe が CSS の @import や url() で外部へ読みに行く可能性（前提の「ネットワークを使わない」に関わるので、最初に確かめる）
+
+### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
+
+- status: `open`
+- blockedBy: `—`
+- order: 10
+- parent: `T-000012`
+- origin: `review`
+- body: webpage_design.html の applyHtmlImport が Code 欄を更新しない。古い Code 欄を applyCode が読むので、取り込んだページが警告なしに消える。Undo で戻る作りだが未確認
+- acceptance: Code 表示（未適用の編集がある場合も含む）で取り込んだ後に Apply しても、取り込んだページが残る。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000014 絵文字の途中で文字列を切り、PNG と Code の Apply が失敗する
+
+- status: `open`
+- blockedBy: `—`
+- order: 20
+- parent: `T-000012`
+- origin: `review`
+- body: html_import.js の textOf などの slice と、webpage_design.html の fitLabel の語の分割が、絵文字を半分に割る。pagePng が URIError になる。fitLabel の分は 2026-12-25 の変更（T-000004）で入った
+- acceptance: 切り詰めと折り返しのどの位置に絵文字が来ても割れず、PNG の作成と Apply が成功する。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000015 白い文字の色が、Markdown と ui.json で「指定なし」になる
+
+- status: `open`
+- blockedBy: `—`
+- order: 30
+- parent: `T-000012`
+- origin: `review`
+- body: emitEl と agentNode は #ffffff を未指定とみなして省く。暗いページから取り込んだ白い文字では、出力が画面と食い違う
+- acceptance: 暗い底の上の白い文字の色が Markdown と ui.json に出る。色を選んでいない要素には今までどおり出ない。以前の保存データも読める。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000016 注釈の -- と & が、出力と Apply で変わる
+
+- status: `open`
+- blockedBy: `—`
+- order: 40
+- parent: `T-000012`
+- origin: `review`
+- body: emitEl が -- を — に替え、parseScreen が注釈の中の & を &amp; にする。取り込みは注釈に URL とクラス名を入れるので、AI に渡る URL が誤る
+- acceptance: -- と & を含む注釈が、Markdown の往復の後も元と同じ。出力の XML が正しく読める。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000017 文にバッククォート 3 つか制御文字があると、Code の Apply ができない
+
+- status: `open`
+- blockedBy: `—`
+- order: 50
+- parent: `T-000012`
+- origin: `review`
+- body: parseMarkdown と esc が、xml ブロックの中のこれらの文字を考えていない
+- acceptance: どちらを含む文でも Apply が成功し、バッククォートは元のまま残る。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000018 題名に改行があると、Apply で iframe のリンクが切れる
+
+- status: `open`
+- blockedBy: `—`
+- order: 60
+- parent: `T-000012`
+- origin: `review`
+- body: prepareHtmlFile が題名の改行を畳まない。往復でページ名が途中で切れて重複し、linkTo が null になる。「(Home)」で終わる題名も往復で変わる
+- acceptance: 改行を含む題名と「(Home)」で終わる題名の取り込みで、往復の後もページ名とリンクが変わらない。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
+### T-000019 パスワード欄の値を取り込まない
+
+- status: `open`
+- blockedBy: `—`
+- order: 70
+- parent: `T-000012`
+- origin: `review`
+- body: walkDom の INPUT が type=password の value を text に入れる。保存データと出力に残る
+- acceptance: value のある password 欄を取り込んでも、その値が要素・Markdown・ui.json のどこにも出ない。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
