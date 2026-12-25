@@ -32,8 +32,8 @@ open index.html
 - **📱 Mobile Design** (`mobile_design.html`) — 手机端界面（Android / iOS），Material 风通用控件。
 - **🖥️ Webpage Design** (`webpage_design.html`) — 网页端界面，HTML 基本元素词汇（heading/input/navbar/footer/table…），并支持**导入现有网站**。
 
-文件构成 / Files: 共享引擎 `sketcher.js` + `sketcher.css`，AI 导出 `agent_export.js`，各页只带自己的配置（`APP_CONFIG`）；`html_import.js` 仅网页端加载。全部本地文件，零依赖、离线可用。
-Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js`; each page carries only its own `APP_CONFIG`. All local files, zero dependencies, works offline.
+文件构成 / Files: 共享引擎 `sketcher.js` + `sketcher.css`，AI 导出 `agent_export.js` + `agent_diff.js`，各页只带自己的配置（`APP_CONFIG`）；`html_import.js` 仅网页端加载。全部本地文件，零依赖、离线可用。
+Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js` + `agent_diff.js`; each page carries only its own `APP_CONFIG`. All local files, zero dependencies, works offline.
 
 ## 功能 / Features
 

@@ -45,4 +45,15 @@
 - acceptance: ①git ls-files '*.md' の全件（third_party/・reference/ の中身と skill を除く）が docs/README.md から辿れ、文書内のリンク切れが 0 件 ②同じ事実の重複と矛盾の一覧を user に見せ、全件に直した・残した理由が付いている ③CLAUDE.md の規則が 1 つも失われていない（消した行の差分で確かめる） ④ledger.py check が通る
 - SoT: docs/README.md
 
+### T-000010 残っている alert/prompt/confirm を、画面を止めない操作に替える
+
+- status: `open`
+- blockedBy: `—`
+- order: 43
+- origin: `found`
+- body: docs/design.md は「今後 alert/prompt/confirm で中断しない」と決めているが、sketcher.js に 4 か所残る（新しいページの名前・未適用の code・全消去・code の再生成）。それ以前からあるもので、壊れてはいない
+- acceptance: sketcher.js と各 design ページに alert/prompt/confirm の呼び出しが 0 件で、4 つの操作がそれぞれ画面内の操作で行え、消えるものは ⌘/Ctrl+Z で戻せる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
