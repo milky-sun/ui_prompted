@@ -4,6 +4,7 @@
 // 用临时浏览器配置运行，不会碰到你自己的浏览器数据。
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
@@ -14,10 +15,14 @@ const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/Ma
 if (!CHROME) { console.error("No browser found; set CHROME"); process.exit(2); }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "ui_prompted-test-"));
 
+// local server that lists what was requested from it: /log returns the list / 记录收到的请求，用于确认导入时不访问网络
+const hits = [], net = http.createServer((q, a) => { a.setHeader("Access-Control-Allow-Origin", "*"); if (q.url === "/log") a.end(JSON.stringify(hits)); else { hits.push(q.url); a.end(); } });
+await new Promise(r => net.listen(0, "127.0.0.1", r));
+
 async function inBrowser(page, script) {
   new vm.Script(fs.readFileSync(path.join(HERE, script + ".js"), "utf8"), { filename: script + ".js" });   // fail fast on a syntax error
   const key = `${page}.${script}`, html = path.join(TMP, key + ".html");
-  fs.writeFileSync(html, fs.readFileSync(path.join(ROOT, page + ".html"), "utf8").replace("<head>", () => `<head><base href="${pathToFileURL(ROOT)}/">`)
+  fs.writeFileSync(html, fs.readFileSync(path.join(ROOT, page + ".html"), "utf8").replace("<head>", () => `<head><base href="${pathToFileURL(ROOT)}/"><script>window.TEST_NET="http://127.0.0.1:${net.address().port}"</script>`)
     .replace("</body>", () => `<script src="${pathToFileURL(path.join(HERE, script + ".js"))}"></script></body>`));
   const c = spawn(CHROME, ["--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files", "--remote-debugging-port=0", "--user-data-dir=" + path.join(TMP, key), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const closed = new Promise(r => c.on("close", r));
@@ -44,6 +49,6 @@ try {
     const r = await inBrowser(p, s).catch(e => ({ out: ["FAIL " + e.message] })); show(`${p} ${s}`, r.out);
     if (p === "webpage_design" && s === "export") show("mcp", r.zip ? await testMcp(Buffer.from(r.zip, "base64"), TMP) : ["FAIL no package to test"]);
   }));
-} finally { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+} finally { net.close(); net.closeAllConnections(); fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 console.log(failed ? `${failed} FAILED` : "All passed");
 process.exit(failed ? 1 : 0);

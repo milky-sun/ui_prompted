@@ -114,6 +114,14 @@
         lk.remove();
       }
     }
+    // measuring must not touch the network (CSS @import and url(), poster, preload, refresh, ...): one policy
+    // blocks every load except data: URLs. Links other than stylesheets and all <meta http-equiv> go too.
+    // 测量时不得访问网络（CSS 的 @import / url()、poster、预加载、刷新等）：用一条策略禁止 data: 以外的一切加载
+    doc.querySelectorAll("link, meta[http-equiv]").forEach(n => n.remove());
+    const csp = doc.createElement("meta");
+    csp.setAttribute("http-equiv", "Content-Security-Policy");
+    csp.setAttribute("content", "default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:");
+    doc.head.prepend(csp);
     // images become boxes: drop the bitmap, keep layout-driving attributes
     // 图片只留框：去掉位图，保留决定布局的属性
     let unsized = 0;
