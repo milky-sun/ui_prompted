@@ -50,7 +50,7 @@
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 10
 - parent: `T-000012`
@@ -58,6 +58,7 @@
 - body: webpage_design.html の applyHtmlImport が Code 欄を更新しない。古い Code 欄を applyCode が読むので、取り込んだページが警告なしに消える。Undo で戻る作りだが未確認
 - acceptance: Code 表示（未適用の編集がある場合も含む）で取り込んだ後に Apply しても、取り込んだページが残る。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit 623a276 とその次の commit。設計が変わると Code 欄も更新する。未適用の編集があれば先に適用してから取り込み、code に誤りがあれば取り込まない。tests/import.js に 9 件（変更前のコードで 7 件が赤）。別の agent の判定で全節を満たす、写しを 5 通り壊してすべて赤。判定で見つかった、空の取り込みで編集が保存されない点は直した。node tests/run.mjs は失敗 0
 
 ### T-000014 絵文字の途中で文字列を切り、PNG と Code の Apply が失敗する
 
