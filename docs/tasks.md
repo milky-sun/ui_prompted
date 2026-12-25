@@ -14,7 +14,7 @@
 
 ### T-000010 残っている alert/prompt/confirm を、画面を止めない操作に替える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 43
 - origin: `found`
@@ -22,6 +22,7 @@
 - acceptance: sketcher.js と各 design ページに alert/prompt/confirm の呼び出しが 0 件で、4 つの操作がそれぞれ画面内の操作で行え、消えるものは ⌘/Ctrl+Z で戻せる。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
 - progress 2026-12-26: 課長役の交代で中断（user の指示）。実装とテストは commit 4828df2 で済み。4 か所を画面内の操作に替えた: ＋New はすぐ作ってページ一覧で名前を編集、Clear はボタン下の menu でもう 1 回押す、未適用の code でほかの表示へ移ると menu で Apply か Discard、Regenerate はすぐ実行。破棄した code の編集は codeDiscarded に残り、設計が次に変わるか入力するまで ⌘/Ctrl+Z で戻る。node tests/run.mjs は全部通過（HEAD d34b200 で確認）。残り: 別の agent による完了条件の判定を始めたが、結果を受け取る前に止めた。次の手: run-tasks の手順 4 で判定をやり直し（対象 commit 4828df2、git log -p --reverse --grep='^T-000010:'）、通れば done
+- result 2026-12-26: 別の agent の判定で、完了条件の 3 節とも満たす。sketcher.js・design ページ 2 枚・agent_diff.js・agent_export.js・html_import.js・index.html に alert/prompt/confirm の呼び出しは 0 件。4 つの操作（新しいページ・全消去・未適用の code・再生成）は画面内で行え、直後の ⌘/Ctrl+Z で戻る（写しで keydown を送って確認）。node tests/run.mjs は 258 件通過、失敗 0。写しを 5 通り壊すと対応するテストが赤になった。人の手による操作と Chrome 以外は未確認
 
 ### T-000011 暗い底色のボタンと入力欄の文字を、草図でも読めるようにする
 
@@ -122,5 +123,16 @@
 - body: walkDom の INPUT が type=password の value を text に入れる。保存データと出力に残る
 - acceptance: value のある password 欄を取り込んでも、その値が要素・Markdown・ui.json のどこにも出ない。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+
+### T-000020 ⌘/Ctrl+Z の割り当てと、止める呼び出しの検査を、テストで守る
+
+- status: `open`
+- blockedBy: `—`
+- order: 71
+- origin: `review`
+- body: T-000010 の判定で見つかった、テストの抜け。(1) visual 表示の ⌘/Ctrl+Z のキー割り当てを外しても全テストが通る。壊れると、消したページや要素を戻せなくなる（保存した project が失われる害につながる）。(2) alert/prompt/confirm の検査は正規表現で、window["confirm"](...) の形を拾わない
+- acceptance: visual 表示で keydown の ⌘/Ctrl+Z を送って戻ることをテストが確かめ、割り当てを外した写しでそのテストが赤になる。window["confirm"](...) の形を足した写しで検査が赤になる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: tests/app.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
