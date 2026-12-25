@@ -56,7 +56,7 @@ The only place for design decisions and the data model. **Read it before changin
 ## 交给 agent / Hand-over to agents
 
 - **AI 导出 agent export（Issue #3）**: `agent_export.js`（两页共用，在 sketcher.js 之后加载）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；MCP 读取同一格式。
-  - 与项目 JSON（无损正本）不同，不能 Import。层级由 `agentTree()` 推断：编组 = 节点，其余归属"完全包含且先绘制的最小容器"（`CONTAINER_TYPES`）。
+  - 与项目 JSON（无损正本）不同，不能 Import。层叠顺序与树的顺序不同时，页面另有 `stacking`（元素名，由后到前），`diff` 的 `order` 以它为准。层级由 `agentTree()` 推断：编组 = 节点，其余归属"完全包含且先绘制的最小容器"（`CONTAINER_TYPES`）。
   - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
   - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。

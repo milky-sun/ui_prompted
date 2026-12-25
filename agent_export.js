@@ -93,6 +93,7 @@ function buildAgentExport(files) {
       ids: "id is shared with the labeled screenshots. name is unique within a page.",
       revision: "Fingerprint of this design. Ask for the changes since a revision instead of reading everything again.",
       children: "Nesting comes from groups and from which element visually contains which.",
+      stacking: "Element names from back to front. Given only where the picture is stacked in another order than the tree lists the elements.",
     },
     target: project.target || CFG.defaultTarget,
     entryPage: home ? home.name : null,
@@ -101,6 +102,10 @@ function buildAgentExport(files) {
       if (files) pg.screenshots = { clean: `screens/${files.get(p.id)}.png`, labeled: `screens/${files.get(p.id)}.labeled.png` };
       if (p.memos.length) pg.memos = p.memos.map(m => ({ id: m.id, x: r(m.x), y: r(m.y), text: xmlSafe(m.text) }));
       pg.elements = agentTree(p);
+      // nesting gathers elements that are drawn apart; keep the drawing order where the two differ
+      // 层级会把分开绘制的元素归到一起；与绘制顺序不同时，另外写出绘制顺序
+      const drawn = p.elements.map(e => e.name);
+      if (!AgentDiff.same(drawn, AgentDiff.flatten(pg.elements).map(n => n.name))) pg.stacking = drawn;
       return pg;
     }),
   };

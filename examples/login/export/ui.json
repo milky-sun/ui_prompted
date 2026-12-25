@@ -14,7 +14,8 @@
     "intent": "Why the element is there or how it should behave.",
     "ids": "id is shared with the labeled screenshots. name is unique within a page.",
     "revision": "Fingerprint of this design. Ask for the changes since a revision instead of reading everything again.",
-    "children": "Nesting comes from groups and from which element visually contains which."
+    "children": "Nesting comes from groups and from which element visually contains which.",
+    "stacking": "Element names from back to front. Given only where the picture is stacked in another order than the tree lists the elements."
   },
   "target": "Android",
   "entryPage": "Login",

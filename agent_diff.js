@@ -66,9 +66,9 @@ const AgentDiff = (() => {
       const ch = els.pairs.map(([a, b]) => ({ name: b.name, id: b.id, type: b.type, ...(a.name !== b.name ? { renamedFrom: a.name } : {}), changes: fieldChanges(a, b, ["id", "name"]) }))
         .filter(x => x.renamedFrom || Object.keys(x.changes).length);
       if (ch.length) c.changed = ch;
-      const kept = new Map(els.pairs.map(([a, b]) => [a, b.name]));
-      const was = fo.filter(e => kept.has(e)).map(e => kept.get(e)), now = fn.map(e => e.name).filter(x => was.includes(x));
-      if (!same(was, now)) c.order = fn.map(e => e.name);          // back to front / 由后到前
+      const kept = new Map(els.pairs.map(([a, b]) => [a.name, b.name])), drawn = (p, flat) => p.stacking || flat.map(e => e.name);
+      const was = drawn(o, fo).filter(x => kept.has(x)).map(x => kept.get(x)), now = drawn(n, fn).filter(x => was.includes(x));
+      if (!same(was, now)) c.order = drawn(n, fn);                 // back to front / 由后到前
       if (Object.keys(c).length > 1) changed.push(c);
     });
     if (changed.length) res.changedPages = changed;
