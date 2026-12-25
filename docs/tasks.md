@@ -122,7 +122,7 @@
 
 ### T-000019 パスワード欄の値を取り込まない
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 70
 - parent: `T-000012`
@@ -152,5 +152,16 @@
 - acceptance: 未適用の編集がある Code 表示で上の各操作を行い、その後 Apply しても、編集と操作の両方が残るか、操作の前に Apply か Discard を選ばせる。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: sketcher.js
+
+### T-000022 取り込むページの測定で、外部へ読みに行かない
+
+- status: `open`
+- blockedBy: `—`
+- order: 80
+- parent: `T-000012`
+- origin: `review`
+- body: T-000012 のメモにある未確認の点。測定用の iframe は script と img の src を外すが、CSS の @import・url()、poster、preload、meta refresh などは残る。外部へ読みに行くなら、前提の「ネットワークを使わない」に反し、どのページを取り込んだかが相手に伝わる
+- acceptance: 外部を指す参照（CSS の @import と url()、フォント、poster、preload、refresh、picture、svg の image、iframe）を持つページを取り込んでも要求が 1 件も出ないことを、要求を記録する手元のサーバーを使うテストが確かめる。同じページを取り込みでなく普通に開くと要求が記録されることも確かめる。node tests/run.mjs がすべて通る
+- SoT: html_import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
