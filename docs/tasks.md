@@ -62,7 +62,7 @@
 
 ### T-000014 絵文字の途中で文字列を切り、PNG と Code の Apply が失敗する
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 20
 - parent: `T-000012`
@@ -70,6 +70,7 @@
 - body: html_import.js の textOf などの slice と、webpage_design.html の fitLabel の語の分割が、絵文字を半分に割る。pagePng が URIError になる。fitLabel の分は 2026-12-25 の変更（T-000004）で入った
 - acceptance: 切り詰めと折り返しのどの位置に絵文字が来ても割れず、PNG の作成と Apply が成功する。tests/import.js か tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: commit a999524 と bf57b93。切り詰めは cutText()、折り返しは graphemes() に集め、つないだ絵文字も 1 文字として扱う。家族の絵文字で 9 通りの位置を試し、文・注釈・折り返しのどこでも割れず、PNG と Apply が成功。変更前のコードでは URIError。別の agent の判定で全節を満たす。写しを壊すと 5 通りは赤、labelForControl の切り詰め 2 か所は赤にならない（120 字を超えるラベルは別の要素になるため、普通は通らない経路）。node tests/run.mjs は失敗 0
 
 ### T-000015 白い文字の色が、Markdown と ui.json で「指定なし」になる
 
