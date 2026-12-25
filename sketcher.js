@@ -1599,6 +1599,25 @@ function emitEl(el, ind) {
   return s;
 }
 
+// The order of the elements is the stacking order, so it is never changed for the sake of a group: a group with
+// other elements between its members is written in several blocks that share a number (`no`).
+// 元素顺序就是层叠顺序，不能为了编组而改动：成员之间夹有其他元素的组，分成几块写出，用同一编号 no 关联。
+function groupRuns(page) {
+  const runs = [], count = new Map(), nos = new Map();
+  page.elements.forEach(el => {
+    const g = el.groupId || null, last = runs[runs.length - 1];
+    if (last && last.groupId === g) { last.els.push(el); return; }
+    runs.push({ groupId: g, els: [el], no: 0 });
+    if (g) count.set(g, (count.get(g) || 0) + 1);
+  });
+  runs.forEach(r => {
+    if (!r.groupId || count.get(r.groupId) < 2) return;
+    if (!nos.has(r.groupId)) nos.set(r.groupId, nos.size + 1);
+    r.no = nos.get(r.groupId);
+  });
+  return runs;
+}
+
 function buildMarkdown() {
   let md = "";
   md += "# UI Design\n\n";
@@ -1614,23 +1633,20 @@ function buildMarkdown() {
   if (project.pages.some(p => p.elements.some(e => e.states && e.states.length))) {
     md += "> `states`: UI states to implement for that element in addition to its default look\n";
   }
+  if (project.pages.some(p => groupRuns(p).some(r => r.no))) {
+    md += "> `<group id>`: blocks with the same id on a page are one group; elements are listed back to front\n";
+  }
   md += "\n";
 
   project.pages.forEach(p => {
     md += `## ${oneLine(p.name)}${p.isHome ? " (entry point)" : ""}\n\n`;
     md += "```xml\n";
     md += `<screen name="${esc(p.name)}"${p.isHome ? ' home="true"' : ""} width="${p.canvasW}" height="${p.canvasH}">\n`;
-    const emitted = new Set();   // groups already written / 已写出的组
-    p.elements.forEach(el => {
-      if (el.groupId) {
-        if (emitted.has(el.groupId)) return;       // group written already
-        emitted.add(el.groupId);
-        md += `  <group>\n`;
-        p.elements.filter(x => x.groupId === el.groupId).forEach(ge => { md += emitEl(ge, "    "); });
-        md += `  </group>\n`;
-      } else {
-        md += emitEl(el, "  ");
-      }
+    groupRuns(p).forEach(run => {
+      if (!run.groupId) { run.els.forEach(el => { md += emitEl(el, "  "); }); return; }
+      md += run.no ? `  <group id="${run.no}">\n` : `  <group>\n`;
+      run.els.forEach(el => { md += emitEl(el, "    "); });
+      md += `  </group>\n`;
     });
     md += `</screen>\n`;
     md += "```\n\n";
@@ -1744,11 +1760,13 @@ function parseScreen(xml, page, id, linkFix, refFix) {
   }
 
   let note = "";
+  const gids = new Map();   // <group id> → groupId; blocks with the same id are one group / 同 id 的块是同一组
   screen.childNodes.forEach(node => {
     if (node.nodeType === 8) { note = (node.nodeValue || "").trim(); return; }
     if (node.nodeType !== 1) return;
     if (node.tagName.toLowerCase() === "group") {     // <group> wrapper / 组
-      const gid = id("g");
+      const no = node.getAttribute("id"), gid = (no && gids.get(no)) || id("g");
+      if (no) gids.set(no, gid);
       let gnote = "";
       node.childNodes.forEach(c => {
         if (c.nodeType === 8) { gnote = (c.nodeValue || "").trim(); return; }

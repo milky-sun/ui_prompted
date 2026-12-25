@@ -75,7 +75,7 @@ Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js` + `age
 - **📦 嵌入 Include / 🧩 拍平 Flatten**: 把一整页作为元素嵌入（显示缩放快照），或"拍平"成算好坐标的普通元素副本。
   Embed a whole page as an element (scaled snapshot), or flatten it into copied primitives with computed coordinates.
 - **复数选择 + 编组 Multi-select + Group**: Shift+点击 / 空白处框选多选；⌘/Ctrl+A 全选；⌘/Ctrl+G 编组、⌘/Ctrl+⇧+G 解组；可一键对齐 / 分布。组在导出里用 `<group>` 包裹。
-  Shift-click or rubber-band to multi-select; ⌘/Ctrl+A select all; ⌘/Ctrl+G group, ⌘/Ctrl+⇧+G ungroup; one-click align / distribute. Groups export as `<group>` wrappers.
+  Shift-click or rubber-band to multi-select; ⌘/Ctrl+A select all; ⌘/Ctrl+G group, ⌘/Ctrl+⇧+G ungroup; one-click align / distribute. Groups export as `<group>` wrappers (as several blocks with the same `id` if other elements lie between the members).
 - **编辑基础 Editing essentials（Mac/Win 双支持）**:
   撤销/重做 Undo/Redo（⌘/Ctrl+Z, ⇧Z 或 Ctrl+Y）；复制/粘贴/副本 Copy/Paste/Duplicate（⌘/Ctrl+C/V/D）；
   方向键微移 1px、⇧+方向键 10px；层级 z-order（⌘/Ctrl+]/[，⇧ 置顶/置底，或属性面板按钮）。

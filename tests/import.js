@@ -92,6 +92,17 @@ try{
   setMode("code"); const done=applyCode(); setMode("visual"); ok("awkward import: Markdown round trip keeps everything",done&&JSON.stringify(model())===JSON.stringify(m0)&&buildMarkdown()===md,[m0,model()]);
   ok("awkward import: ui.json and pictures are the same after the round trip",JSON.stringify(flat(buildAgentExport()))===JSON.stringify(u0)&&JSON.stringify(picture())===JSON.stringify(pic0)&&JSON.stringify(await Promise.all(project.pages.map(b64)))===JSON.stringify(png0));
   project=JSON.parse(JSON.stringify(project)); migrate(); ok("awkward import: saving and loading changes nothing",JSON.stringify(model())===JSON.stringify(m0));}
+ // sections whose elements alternate in the drawing order: Apply keeps order, groups and picture
+ {const groups=()=>{const seen=new Map(); return activePage().elements.map(e=>e.groupId?(seen.has(e.groupId)||seen.set(e.groupId,seen.size+1),seen.get(e.groupId)):0);}, order=()=>activePage().elements.map(e=>e.name), png=async()=>{const u=new Uint8Array(await (await pagePng(activePage(),false)).arrayBuffer()); return crc32(u)+":"+u.length;};
+  const trip=()=>{const at=activePage().name; setMode("code"); const done=applyCode(); project.activePageId=project.pages.find(p=>p.name===at).id; setMode("visual"); return done;};
+  res=await load(`<section style="background:#def;height:200px;position:relative"><h2>A</h2><button style="position:absolute;bottom:-60px;left:40px;height:40px;background:#e00;z-index:2">Sign up</button></section><section style="background:#fed;height:200px"><h2>B</h2></section>`);
+  freshProject(); migrate(); applyHtmlImport(res); let g=groups(), o=order(), p=await png(), md=buildMarkdown();
+  ok("alternating sections: the case is real",g.some((x,i)=>x&&x!==g[i-1]&&g.slice(0,i).includes(x))&&/<group id="1">[\s\S]*<group id="2">[\s\S]*<group id="1">/.test(md),[g,md]);
+  ok("alternating sections: order, groups and picture survive Apply",trip()&&JSON.stringify([groups(),order()])===JSON.stringify([g,o])&&await png()===p&&buildMarkdown()===md,[g,groups(),o,order()]);
+  freshProject(); migrate(); render(); ["#ff0000","#00ff00","#0000ff","#ffff00"].forEach((c,i)=>{addElement("rect",100+i*30,100+i*30); activePage().elements.at(-1).color=c;}); const E=activePage().elements; E[0].groupId=E[2].groupId="g90"; g=groups(); o=order(); p=await png();
+  ok("a group around another element: Apply keeps the order",trip()&&JSON.stringify([groups(),order()])===JSON.stringify([g,o])&&await png()===p,[g,groups(),order()]);
+  activePage().elements.forEach((e,i)=>{e.groupId=i<2?"g91":"g92";}); md=buildMarkdown(); ok("groups side by side are written as before",(md.match(/<group>/g)||[]).length===2&&!md.includes("<group id")&&trip()&&groups().join()==="1,1,2,2",[md,groups()]);
+  project=parseMarkdown('## A\n```xml\n<screen>\n<group><text name="a"/><text name="b"/></group>\n<group><text name="c"/></group>\n</screen>\n```'); migrate(); ok("groups of older Markdown are read as before",groups().join()==="1,1,2",groups());}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");
