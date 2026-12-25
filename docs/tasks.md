@@ -14,13 +14,14 @@
 
 ### T-000010 残っている alert/prompt/confirm を、画面を止めない操作に替える
 
-- status: `doing`
+- status: `open`
 - blockedBy: `—`
 - order: 43
 - origin: `found`
 - body: docs/design.md は「今後 alert/prompt/confirm で中断しない」と決めているが、sketcher.js に 4 か所残る（新しいページの名前・未適用の code・全消去・code の再生成）。それ以前からあるもので、壊れてはいない
 - acceptance: sketcher.js と各 design ページに alert/prompt/confirm の呼び出しが 0 件で、4 つの操作がそれぞれ画面内の操作で行え、消えるものは ⌘/Ctrl+Z で戻せる。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- progress 2026-12-26: 課長役の交代で中断（user の指示）。実装とテストは commit 4828df2 で済み。4 か所を画面内の操作に替えた: ＋New はすぐ作ってページ一覧で名前を編集、Clear はボタン下の menu でもう 1 回押す、未適用の code でほかの表示へ移ると menu で Apply か Discard、Regenerate はすぐ実行。破棄した code の編集は codeDiscarded に残り、設計が次に変わるか入力するまで ⌘/Ctrl+Z で戻る。node tests/run.mjs は全部通過（HEAD d34b200 で確認）。残り: 別の agent による完了条件の判定を始めたが、結果を受け取る前に止めた。次の手: run-tasks の手順 4 で判定をやり直し（対象 commit 4828df2、git log -p --reverse --grep='^T-000010:'）、通れば done
 
 ### T-000011 暗い底色のボタンと入力欄の文字を、草図でも読めるようにする
 
