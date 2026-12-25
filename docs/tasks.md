@@ -254,4 +254,15 @@
 - SoT: agent_export.js
 - result 2026-12-26: commit 7a4e77b。描く順が木の順と違うページにだけ、名前の並び stacking を足した。順だけの変更で revision が変わり、差分の order に出る。guide に説明が 1 行増えた（examples の 3 件も更新、revision は同じ）。別の agent の判定で全項目を満たす、写しを壊して 5 通りとも赤。変更前に保存した基準と比べると、順が交互の設計では最初の 1 回だけ order が出る。node tests/run.mjs は失敗 0
 
+### T-000030 捨てたコードの編集が、JSON の Import や Redo の後も ⌘Z で戻り、Apply すると今の設計を置き換える
+
+- status: `open`
+- blockedBy: `—`
+- order: 5
+- origin: `review`
+- body: run の終わりの見直し（T-000010、コードだけ）が再現。codeDiscarded を snapshot()・flushEditSnap()・Code 欄の入力でしか捨てていない。(1) コードを編集して捨てる → 別の JSON を Import → ⌘Z → Apply で、読み込んだ project が前の設計に置き換わる。(2) 要素を足す → ⌘Z → コードを編集して捨てる → ⌘⇧Z → ⌘Z → Apply で、戻した要素が消える。どちらも Visual の ⌘Z で戻せるが、再読み込みの後は戻せない。(1) は T-000025 と同じ場所。flushEditSnap() の行を消しても赤くなるテストが無い
+- acceptance: (1)(2) の操作で、⌘Z が前の設計のコードを出さない。flushEditSnap() の経路も含めてテストで確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
