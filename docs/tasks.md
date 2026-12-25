@@ -224,4 +224,15 @@
 - hold: `next-run`
 - SoT: html_import.js
 
+### T-000028 修理で、手書きの Markdown のメモが読まれなくなり、名前を補ったページが重複する
+
+- status: `open`
+- blockedBy: `—`
+- order: 110
+- parent: `T-000012`
+- origin: `review`
+- body: T-000023 と T-000024 の見直しで再現。(1) Vibe Memos が xml のブロックの前にある、見出しの前に空白がある、</screen> と同じ行で xml を閉じて後ろに別の囲みがある、のどれかだと、Apply でメモが警告なしに消える。修理の前は読めた。(2) 名前の無いページに付ける「Page n」が既存のページと重なり、リンクが別のページに付け替わる
+- acceptance: (1) の 3 つの形でメモが読める。文と注釈の中の同じ文字は、今までどおり文として残る。(2) 補った名前が重複せず、往復の後もリンク先が変わらない。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
