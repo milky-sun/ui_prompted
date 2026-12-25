@@ -19,7 +19,7 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 
 ### 铁则 / Iron rules
 - 所有记忆只保存在本文件夹内，并全部纳入 git 管理。All memory stays inside this folder and is fully tracked by git.
-- **零依赖优先。Dependency policy:** 1) 能自写就自写；2) 必须用 OSS 时**贴入并固定版本**（vendoring，注明出处/版本/许可证）；3) **不运行时引用 CDN/动态加载**（破坏离线、CDN 故障、版本漂移、需 SRI）。保持"单文件·离线·永久可用"。
+- **零依赖优先。Dependency policy:** 1) 能自写就自写；2) 必须用 OSS 时**贴入并固定版本**（vendoring，注明出处/版本/许可证）；3) **不运行时引用 CDN/动态加载**（破坏离线、CDN 故障、版本漂移、需 SRI）。保持"免构建·离线·永久可用"。
 - Git 版本管理，使用项目独立账户（非全局）。Per-project git account (not global):
   - 账号名和邮箱不写在文件里：看本仓库的 `.git/config`（`git config --local user.name` / `user.email`）。为空时先问 user，不要提交。
     The account name and mail are not written in files: they are in this repo's `.git/config`. If they are missing, ask the user before committing.
