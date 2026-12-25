@@ -241,7 +241,7 @@
 
 ### T-000029 ui.json に重なり順が残らず、順だけを変えても「変更なし」になる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 120
 - parent: `T-000012`
