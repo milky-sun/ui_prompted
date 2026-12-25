@@ -21,10 +21,11 @@ A lightweight sketch tool for UI modeling (mobile + webpage): draw fast + add de
 - 所有记忆只保存在本文件夹内，并全部纳入 git 管理。All memory stays inside this folder and is fully tracked by git.
 - **零依赖优先。Dependency policy:** 1) 能自写就自写；2) 必须用 OSS 时**贴入并固定版本**（vendoring，注明出处/版本/许可证）；3) **不运行时引用 CDN/动态加载**（破坏离线、CDN 故障、版本漂移、需 SRI）。保持"单文件·离线·永久可用"。
 - Git 版本管理，使用项目独立账户（非全局）。Per-project git account (not global):
-  - `milky-sun` / `c21uhs016@gmail.com`
-  - **必须用 `milky-sun` 账号推送，禁止使用 `gh` CLI**（gh 会用全局/默认登录账号，会推错账号）。
-    **Always push as `milky-sun`; the `gh` CLI is FORBIDDEN** (it uses the global/default login → wrong account).
-  - Remote（HTTPS + PAT，2026-12-22 起；取代旧的 SSH 别名方式）：`origin = https://github.com/milky-sun/ui_prompted.git`
+  - 账号名和邮箱不写在文件里：看本仓库的 `.git/config`（`git config --local user.name` / `user.email`）。为空时先问 user，不要提交。
+    The account name and mail are not written in files: they are in this repo's `.git/config`. If they are missing, ask the user before committing.
+  - **必须用该账号推送，禁止使用 `gh` CLI**（gh 会用全局/默认登录账号，会推错账号）。**commit 不签名。**
+    **Always push with that account; the `gh` CLI is FORBIDDEN** (it uses the global/default login → wrong account). **Do not sign commits.**
+  - Remote（HTTPS + PAT，2026-12-22 起；取代旧的 SSH 别名方式）：`git remote get-url origin`
   - PAT: `../.cres/ui-prompt.pat`（文件内容只有 PAT 本身一行，没有 `名前=`）。由本仓库 `.git/config` 的 credential helper 读取，设置方法见 `../.cres/README.md`。
     **不要把 PAT 写进 URL、命令参数、日志或 commit。**
     HTTPS + PAT since 2026-12-22 (replaces the SSH alias). The file holds only the raw token; the repo-local credential helper reads it. Never put the token in URLs, arguments, logs, or commits.
