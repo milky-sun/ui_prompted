@@ -177,4 +177,4 @@ node tests/run.mjs      # Node.js 22+ 与 Chrome/Chromium / Node.js 22+ and Chro
 
 ## License
 
-milky-sun (c21uhs016@gmail.com)
+[LICENSE](LICENSE)
