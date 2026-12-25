@@ -49,6 +49,7 @@
 - note 2026-12-25: 同じ見直しで出た、害ではないが覚えておくこと: 画面外に隠した要素が端に重なる。oklch() の色が読めない。折り返す文の中の checkbox のラベルが二重。navbar のリンク文字のコンマで項目が分かれる。select は選択中でなく先頭を出す。保存の容量超過が画面に出ない。未確認: 測定用の iframe が CSS の @import や url() で外部へ読みに行く可能性（前提の「ネットワークを使わない」に関わるので、最初に確かめる）
 - progress 2026-12-26: 子 8 件は終わり、完了条件のテストを tests/import.js に入れた（直す前の版では失敗する）。node tests/run.mjs は失敗 0。次の手: round-review（design・self-consistency・code-only）を 1 回行い、害を子として直してから、完了条件の判定をして閉じる
 - note 2026-12-26: 見直し 1 回目（3 観点）の修理の計画。共通の原因は、Markdown が「組は 1 か所にまとまる」「文は 1 行で終わる」と仮定して書き、読み戻しでは見出しとメモを文の中からも探すこと。まず書き方を直す: 組は連続する分ごとに <group> を書き、分かれるときだけ同じ id を付ける（T-000023）。次に、行を区切る文字はすべて文字参照にし、メモは xml のブロックの後だけで探す（T-000024。題名の長さもここ）。観察は、要素の順と PNG の比較、2 回目の往復で Markdown が同じこと
+- note 2026-12-26: 見直し 2 回目（3 観点）: 範囲内の害は 1 件（T-000029）。コードだけの観点は、乱数の project 3997 件の往復で不一致 0 件。これを直した後にもう一度だけ見て、害があれば次の run に回し、この親は質問を付けて block する
 
 ### T-000013 Code 表示のまま Import HTML して Apply すると、取り込んだページが消える
 
@@ -224,10 +225,11 @@
 - acceptance: (1)〜(3) は、元のページと同じ効き方になるか警告が出る。(4) は、白い底のまま描かれる。tests/import.js のテストで確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: html_import.js
+- note 2026-12-26: 見直し 2 回目の追加: 底色の無い <hr> が白い線（#ffffff）になり、#fafafa の画面でほぼ見えない。<select> は選択中の項目でなく先頭が入る
 
 ### T-000028 修理で、手書きの Markdown のメモが読まれなくなり、名前を補ったページが重複する
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 110
 - parent: `T-000012`
@@ -235,5 +237,17 @@
 - body: T-000023 と T-000024 の見直しで再現。(1) Vibe Memos が xml のブロックの前にある、見出しの前に空白がある、</screen> と同じ行で xml を閉じて後ろに別の囲みがある、のどれかだと、Apply でメモが警告なしに消える。修理の前は読めた。(2) 名前の無いページに付ける「Page n」が既存のページと重なり、リンクが別のページに付け替わる
 - acceptance: (1) の 3 つの形でメモが読める。文と注釈の中の同じ文字は、今までどおり文として残る。(2) 補った名前が重複せず、往復の後もリンク先が変わらない。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: commit 0ba5427 と 187a3e3。手書きの 3 つの形でメモが読め、文と注釈の中の同じ文字は文のまま残る。名前の付け方を freePageName() にまとめ、保存データ・手書きの Markdown・新しいページで重複しない。別の agent の 1 回目の判定は (2) が不合格（手書きの Markdown の経路が残っていた）、直した後の 2 回目で両方とも満たす。写しを壊して、migrate() だけ前のページしか調べない形にしても赤にならない。node tests/run.mjs は失敗 0
+
+### T-000029 ui.json に重なり順が残らず、順だけを変えても「変更なし」になる
+
+- status: `open`
+- blockedBy: `—`
+- order: 120
+- parent: `T-000012`
+- origin: `review`
+- body: 見直し 2 回目で再現。ui.json は組と枠の入れ子で並べ直すので、間に挟まる要素との前後関係が消える。取り込みでは section ごとの組が交互に並びやすい。順だけを変えると、PNG と Markdown は変わるのに revision が同じで、Copy changes と MCP の get_changes が「変更なし」を返す。案: 要素ごとに番号を付けると、1 つ足すたびに全要素が変更になる。ページごとに、木の順と違うときだけ名前の並び（stacking）を足す。項目の追加なので version は上げない
+- acceptance: 組が交互に並ぶ設計と、枠・その子・間の要素の設計で、ui.json から描く順が分かり、順だけの変更で revision が変わり、差分に順が出る。木の順と同じときは何も増えない。examples の ui.json も今の形に合う。tests のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: agent_export.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
