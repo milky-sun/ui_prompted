@@ -182,7 +182,7 @@
 
 ### T-000024 特殊な文字・注釈の改行・長い題名で、往復や package の内容が変わる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 100
 - parent: `T-000012`
