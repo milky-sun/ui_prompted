@@ -28,7 +28,7 @@
 
 ### T-000004 Import HTML を実際のサイトで調整する
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 20
 - origin: `design`
@@ -36,6 +36,7 @@
 - acceptance: ①種類の違う実際のページ 3 件以上（選んだものを note に書く）を取り込み、ページごとに誤った割り当てと直した規則が記録されている ②警告が 1 件以上出る取り込みで、全件が画面に表示され、0 件なら何も出ない ③node tests/run.mjs がすべて通る
 - SoT: html_import.js
 - note 2026-12-25: 取り込んだページ 5 件: news.ycombinator.com（一覧）、en.wikipedia.org/wiki/Website_wireframe（記事）、docs.python.org/3/library/json.html（技術文書）、getbootstrap.com の Pricing 例（料金）と Checkout 例（フォーム）。誤りと規則の表は docs/design.md の Import HTML。1 回目の判定で、5 ページ以外の普通の書き方で悪くなる所が 6 件見つかり、直してテストを足した
+- result 2026-12-25: 別の agent の 2 回の判定で①〜③合格。①5 ページの誤りと規則は docs/design.md の表 ②警告 5 件の取り込みで 5 件表示、0 件ならパネルは出ない ③tests/run.mjs は全部通過（取り込みは 46 件）。判定で見つかった 5 ページ以外での悪化（1 回目 6 件、2 回目 4 件）と軽い指摘は直してテストを足した。2 回目の修理分は、テストと 5 ページの比較だけで確かめた
 
 ### T-000006 文書を tidy-docs で整理する
 
