@@ -103,7 +103,7 @@
 
 ### T-000041 画面では変わらない色と透明度が、Markdown と ui.json に書かれる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 60
 - parent: `T-000035`
