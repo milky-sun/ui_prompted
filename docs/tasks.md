@@ -83,13 +83,14 @@
 
 ### T-000031 テストの実行が、ページが固まると終わらず、途中で止めると一時 folder が残る
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 60
 - origin: `review`
 - body: 判定役と見直し役の 2 人が、tests/run.mjs が返らない場面に当たった（1 回は製品のコードを壊した写し、1 回は壊していない写しで原因不明。再実行では通った）。send() に時間制限が無いためと推定（未確認）。止めた後、一時 folder の ui_prompted-test-* が残る
 - acceptance: 固まったページがあっても 1 分以内に失敗として終わり、途中で止めたとき（SIGINT・SIGTERM）も一時 folder が残らないことを、写しで確かめる
 - SoT: tests/run.mjs
+- result 2026-12-26: commit 3b59dd3 と e7ee77b。待ちは全体で 50 秒まで（TEST_LIMIT で変えられる）。SIGINT・SIGTERM・SIGHUP で browser と MCP server を止め、一時 folder を消す。別の agent の 1 回目は不合格（folder を作ってから受け口を登録するまでの隙間）、直した後は満たす: 信号 368 回と固まったページ 4 通りで、残った folder と process は 0
 
 ### T-000032 複数の出力を比べるテストは、判定に出す前に出力ごとに 1 回壊して確かめると、テストの決まりに書く
 
