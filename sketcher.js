@@ -185,7 +185,7 @@ function load() {
   try {
     let raw = storedRaw = localStorage.getItem(STORE_KEY);
     if (!raw && STORE_KEY_LEGACY) raw = localStorage.getItem(STORE_KEY_LEGACY);
-    if (raw) { project = JSON.parse(raw); return true; }
+    if (raw) { project = JSON.parse(raw); newOrigin(); return true; }
   } catch (e) { console.warn("load failed", e); }
   return false;
 }
@@ -256,14 +256,26 @@ window.addEventListener("beforeunload", (e) => { if (!saveNow() || codeDirty) { 
 // ---- Undo / Redo history / 撤销·重做历史 ----
 const undoStack = [], redoStack = [];
 const HMAX = 100;
+// Page ids mean the same page only within one origin: Apply, Import and loading number the pages anew, Undo goes back.
+// Each kept state remembers its origin. 页面编号只在同一来源内指同一页面：Apply、导入、加载会重新编号，撤销则回到原来的编号
+let origin = 1, origins = 1;
+const originOf = new Map();
+function newOrigin() { origin = ++origins; }
+function stateNow() {
+  const json = JSON.stringify(project);
+  if (originOf.size > 4 * HMAX) for (const k of [...originOf.keys()]) if (!undoStack.includes(k) && !redoStack.includes(k)) originOf.delete(k);
+  originOf.set(json, origin);
+  return json;
+}
 // capture the current state BEFORE a mutating action / 在改动前快照
 function snapshot() {
-  undoStack.push(JSON.stringify(project));
+  undoStack.push(stateNow());
   if (undoStack.length > HMAX) undoStack.shift();
   redoStack.length = 0;
 }
 function restoreState(json) {
   project = JSON.parse(json);
+  if (originOf.has(json)) origin = originOf.get(json); else newOrigin();
   migrate();
   if (!project.pages.some(p => p.id === project.activePageId)) project.activePageId = project.pages[0].id;
   clearSel();
@@ -272,12 +284,12 @@ function restoreState(json) {
 function undo() {
   if (canRestoreCode()) { restoreCode(); return; }
   if (!undoStack.length) { toast("Nothing to undo"); return; }
-  redoStack.push(JSON.stringify(project));
+  redoStack.push(stateNow());
   restoreState(undoStack.pop());
 }
 function redo() {
   if (!redoStack.length) { toast("Nothing to redo"); return; }
-  undoStack.push(JSON.stringify(project));
+  undoStack.push(stateNow());
   restoreState(redoStack.pop());
 }
 function activePage() {
@@ -290,6 +302,7 @@ function ch() { const p = activePage(); return (p && p.canvasH) || CFG.defaultCa
 // ---- Init / 初始化 ----
 function freshProject() {
   project = { pages: [], activePageId: null, seq: 0 };
+  newOrigin();
   const p = createPage("Home");
   p.isHome = true;
   project.activePageId = p.id;
@@ -1038,7 +1051,7 @@ function cloneInto(srcEls, offset) {
 function copySel() {
   if (selection.kind === "el" && selection.ids.length) {
     clipboard = selObjs().map(o => JSON.parse(JSON.stringify(o)));
-    clipboardOf = { project, names: new Map(project.pages.map(p => [p.id, p.name])) };
+    clipboardOf = { origin, names: new Map(project.pages.map(p => [p.id, p.name])) };
     toast(`Copied ${clipboard.length}`);
   }
 }
@@ -1048,7 +1061,7 @@ let clipboardOf = null;
 function pasteSel() {
   if (!clipboard.length) return;
   const lost = new Set(), pageFor = (id) => {
-    const name = clipboardOf.names.get(id), p = project.pages.find(q => clipboardOf.project === project ? q.id === id : q.name === name);
+    const name = clipboardOf.names.get(id), p = project.pages.find(q => clipboardOf.origin === origin ? q.id === id : q.name === name);
     if (!p && name !== undefined) lost.add(name);
     return p ? p.id : null;
   };
@@ -1655,11 +1668,11 @@ function importProject(data) {
     if (!obj(p) || !Array.isArray(p.elements) || !p.elements.every(e => obj(e) && typeof e.type === "string" && e.type)) throw new Error("a page without a list of elements");
     if (p.memos != null && !(Array.isArray(p.memos) && p.memos.every(obj))) throw new Error("memos are not a list");
   });
-  const before = JSON.stringify(project), undos = undoStack.slice(), redos = redoStack.slice(), edits = codeDirty ? codeArea.value : null;
+  const before = JSON.stringify(project), undos = undoStack.slice(), redos = redoStack.slice(), edits = codeDirty ? codeArea.value : null, from = origin;
   if (!settleCode()) return;
   snapshot();
   try {
-    project = data;
+    project = data; newOrigin();
     repairIds(project);
     migrate();
     if (!project.pages.some(p => p.id === project.activePageId)) project.activePageId = (project.pages.find(p => p.isHome) || project.pages[0]).id;
@@ -1667,7 +1680,7 @@ function importProject(data) {
     clearSel(); render();
   } catch (err) {
     undoStack.splice(0, undoStack.length, ...undos); redoStack.splice(0, redoStack.length, ...redos);
-    project = JSON.parse(before); clearSel(); render();
+    project = JSON.parse(before); origin = from; clearSel(); render();
     if (edits !== null) { codeArea.value = edits; updateHighlight(); codeDirty = true; }   // they were applied above / 上面已应用，改回未应用
     throw err;
   }
@@ -2098,7 +2111,7 @@ function applyCode() {
   try {
     const lost = [], proj = parseMarkdown(codeArea.value, lost), shown = activePage().name;
     snapshot();
-    project = proj;
+    project = proj; newOrigin();
     migrate();              // fill defaults on the new project / 为新项目补默认值
     const same = project.pages.find(p => p.name === shown);
     if (same) project.activePageId = same.id;       // stay on the page that was open / 停留在原来打开的页面
@@ -2230,7 +2243,7 @@ function flushEditSnap() {
   editSnap = null;
 }
 $("#props").addEventListener("focusin", (e) => {
-  if (e.target.matches("input, textarea, select")) editSnap = JSON.stringify(project);
+  if (e.target.matches("input, textarea, select")) editSnap = stateNow();
 });
 $("#props").addEventListener("input", flushEditSnap);
 $("#props").addEventListener("change", flushEditSnap);

@@ -440,7 +440,7 @@
   // A field that holds a value shows VALUE instead; an address keeps what a design needs: where the link goes.
   // 保存的网页里填写的值、网址里的秘密不得进入项目和导出：有值的栏位只写 VALUE；网址只保留"去哪里"。
   const VALUE = "(value)";
-  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role~="textbox" i], [role~="searchbox" i], [role~="spinbutton" i]';
+  const EDITABLE = '[contenteditable="" i], [contenteditable="true" i], [contenteditable="plaintext-only" i], [role~="textbox" i], [role~="searchbox" i], [role~="spinbutton" i]';
   const HELD = "data-ui-held";             // marks a field that held a value / 标记原本有值的栏位
   function fieldText(node) {
     return ["placeholder", "aria-placeholder", "data-placeholder"].map(n => node.getAttribute(n)).find(Boolean) || (node.hasAttribute(HELD) ? VALUE : "");
@@ -570,13 +570,29 @@
       return c ? { color: c.hex, opacity: round2(c.a * (parseFloat(cs.opacity) || 1)) } : { color: "#d0d0d0" };
     };
     // color and opacity of text; opacity 0 = not seen / 文字的颜色与透明度；0 表示看不见
-    const fgOf = (cs) => {
+    const fgOf = (cs, node) => {
       let c = parseColor(cs.webkitTextFillColor || cs.color) || { hex: "#1d2330", a: 1 };
-      if (c.a < 0.01 && /text/.test(cs.webkitBackgroundClip || cs.backgroundClip)) {      // text filled with a gradient / 渐变文字
-        c = parseColor(cs.backgroundImage) || parseColor(cs.backgroundColor) || { hex: "#1d2330", a: 1 }; gradients++;
+      for (let n = node; c.a < 0.01 && n; n = n.parentElement) {      // text filled with a gradient, also that of a parent / 渐变文字，渐变也可能在父元素上
+        const back = win.getComputedStyle(n);
+        if (!/text/.test(back.webkitBackgroundClip || back.backgroundClip)) continue;
+        c = parseColor(back.backgroundImage) || parseColor(back.backgroundColor) || { hex: "#1d2330", a: 1 }; gradients++;
       }
       const own = parseFloat(cs.opacity);
       return { color: c.hex, opacity: round2(c.a * (isNaN(own) ? 1 : own)) };
+    };
+    // text and color of a node; if its own color cannot be seen, those of the parts that can / 自身文字看不见时，取看得见的部分
+    const seenText = (node, cs, t) => {
+      let fg = fgOf(cs, node);
+      if (fg.opacity) return { fg, t };
+      t = ""; const tw = doc.createTreeWalker(node, 4), known = new Map([[node, fg]]);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const p = n.parentElement;
+        if (!known.has(p)) known.set(p, isShown(p) && !SKIP_TAGS.has(p.tagName) ? fgOf(win.getComputedStyle(p), p) : fg);
+        if (!known.get(p).opacity) { t += " "; continue; }
+        if (!t.trim()) fg = known.get(p);
+        t += n.data;
+      }
+      return { fg, t: t.replace(/\s+/g, " ").trim() };
     };
     let gradients = 0, longTexts = 0, signs = 0;
     const clip = (t) => { if (t.length > 120) longTexts++; return cutText(t, 120); };
@@ -645,7 +661,8 @@
     // 广度优先：截断时保住浅层（结构性）元素
     const queue = [];
     // text directly in <body>: then the body is read like any other container / 文字直接写在 <body> 里时，把 body 当作普通容器读取
-    if (win.getComputedStyle(doc.body).visibility !== "hidden" && [...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_SIGN.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
+    const bodyCs = win.getComputedStyle(doc.body);
+    if (bodyCs.visibility !== "hidden" && parseFloat(bodyCs.opacity) !== 0 && [...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_SIGN.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
     else for (const c of doc.body.children) queue.push({ node: c, depth: 0, groupKey: null, bg: pageBg });
 
     while (queue.length) {
@@ -720,7 +737,7 @@
       // ---- media → box only (flattened, no bitmap) / 媒体一律只留框 ----
       if (tag === "VIDEO") { push(makeEl("video", node, cs, r, groupKey, bgVisible(cs) ? solid(parseColor(cs.backgroundColor).hex) : {})); continue; }
       if (tag === "SVG" && r.w <= 48 && r.h <= 48) {
-        const fg = fgOf(cs);
+        const fg = fgOf(cs, node);
         push(makeEl("icon", node, cs, r, groupKey, { color: fg.color, opacity: fg.opacity || 1 }));
         continue;
       }
@@ -770,8 +787,10 @@
       // headings and paragraphs stay one text even with an icon or image inside
       // 标题和段落即使含图标/图片也保持为一段文字
       const wholeText = (HEADINGS.has(tag) || tag === "P") && !node.querySelector(EMBEDS) && !!textOf(node, 120);
-      if (wholeText || isTextLeaf(node)) {
-        const fg = fgOf(cs), text = fg.opacity ? clip(textOf(node, Infinity)) : "";
+      // the body is the page, not a sentence: its links, controls and lines stay apart / body 是整页，不是一句话：链接、控件和各行保持分开
+      const apart = depth < 0 && (!!node.querySelector("a[href], " + EMBEDS + ", " + MEDIA) || (!!node.querySelector("br") && textOf(node, Infinity).length > 120));
+      if (wholeText || (!apart && isTextLeaf(node))) {
+        const { fg, t } = seenText(node, cs, textOf(node, Infinity)), text = clip(t);
         if (wholeText) node.querySelectorAll(MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
         });
@@ -818,7 +837,7 @@
       // 含控件的多行句子保持为一段文字，拆开会互相重叠
       const runs = [...node.childNodes].filter(c => c.nodeType === 3 && HAS_TEXT.test(c.data));
       const linesOf = (t) => { const g = doc.createRange(); g.selectNodeContents(t); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; };
-      if (isInlineFlow(node) && runs.some(t => linesOf(t) > 1)) {
+      if (!apart && isInlineFlow(node) && runs.some(t => linesOf(t) > 1)) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         const tw = doc.createTreeWalker(node, 4);           // text nodes
         for (let t = tw.nextNode(); t; t = tw.nextNode()) {
@@ -826,8 +845,8 @@
           const g = doc.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect();
           x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
         }
-        const t = labelText(node), fg = fgOf(cs);
-        if (fg.opacity) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
+        const { fg, t } = seenText(node, cs, labelText(node));
+        if (t) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
           Object.assign({ text: clip(t) }, fg)));
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey: gk, bg: inner });
@@ -842,7 +861,7 @@
           const q = range.getBoundingClientRect();
           if (q.width < 2 || q.height < 2 || q.top + sy >= maxY - 2) continue;
           const t = c.data.replace(/\s+/g, " ").trim();
-          const fg = fgOf(cs);
+          const fg = fgOf(cs, node);
           if (fg.opacity) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
             Object.assign({ text: clip(t) }, fg)));
         } else if (c.nodeType === 3 && HAS_SIGN.test(c.data)) signs++;
