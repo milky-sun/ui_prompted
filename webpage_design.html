@@ -476,7 +476,7 @@ window.APP_CONFIG = {
   // 页名唯一化，沿用复制页面的短 hash 约定
   function uniquePageName(base) {
     if (!project.pages.some(p => p.name === base)) return base;
-    return base.replace(/\s*\([0-9a-z]{4}\)\s*$/i, "") + " (" + Date.now().toString(36).slice(-4) + ")";
+    return uniquePageTitle(project.pages, base.replace(/\s*\([0-9a-z]{4}\)\s*$/i, "") + " (" + Date.now().toString(36).slice(-4) + ")");
   }
 
   // exposed for testing & future reuse / 暴露便于测试与复用

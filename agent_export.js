@@ -27,7 +27,7 @@ function agentNode(el) {
     n.style = { opacity: el.opacity != null ? el.opacity : 1 };
     if (colorChosen(el)) n.style.color = el.color;
     if (el.textPos) n.style.textPos = el.textPos;
-  }
+  } else if (el.opacity != null && el.opacity !== 1) n.style = { opacity: el.opacity };
   return n;
 }
 // Groups become nodes. Otherwise an element belongs to the smallest container that fully

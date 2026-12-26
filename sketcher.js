@@ -272,6 +272,14 @@ function freePageName(pages, n) {
   return "Page " + n;
 }
 
+// links, includes and the Markdown go by page name, so no two pages may share one: the first keeps it
+// 链接、include 与 Markdown 都按页名解析，页名不能重复：第一个保留原名
+function uniquePageTitle(pages, want) {
+  let name = want, n = 2;
+  while (pages.some(q => q.name === name)) name = `${want} (${n++})`;
+  return name;
+}
+
 // fill defaults for old data / 兼容旧数据
 function migrate() {
   if (!project.pages) return;
@@ -283,9 +291,13 @@ function migrate() {
     p.name = xmlSafe(p.name);
     if (!p.name.trim()) p.name = freePageName(project.pages, i + 1);   // the Markdown needs a heading / Markdown 需要标题
     p.memos.forEach(m => { m.text = xmlSafe(m.text); });
+    // no color in old data: it is drawn in the default of its type, so the exports must say that one
+    // 旧数据没有颜色时按类型默认色绘制，导出也要写同一颜色
+    (p.elements || []).forEach(e => { if (!e.color && (TYPES[e.type] || {}).color) e.color = TYPES[e.type].color; });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
   });
+  project.pages.forEach((p, i, all) => { if (all.findIndex(q => q.name === p.name) < i) p.name = uniquePageTitle(all, p.name); });
 }
 
 // ====================================================================
@@ -352,7 +364,10 @@ function renderPageList() {
       const commit = (keep) => {
         renamingPageId = null;
         const v = inp.value.trim();
-        if (keep && v && v !== p.name) { snapshot(); p.name = v; }
+        if (keep && v && v !== p.name) {
+          snapshot(); p.name = uniquePageTitle(project.pages.filter(q => q !== p), v);
+          if (p.name !== v) toast(`"${v}" is taken — named "${p.name}"`);
+        }
         render();
       };
       inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === "Enter") commit(true); else if (ev.key === "Escape") commit(false); };
@@ -394,7 +409,7 @@ function duplicatePage(p) {
   // duplicates don't accumulate. Avoids "X copy" collisions on multiple duplicates.
   // 用复制时刻短 hash 保证唯一；去掉旧的"(hash)"避免叠加，规避多次复制重名。
   const base = p.name.replace(/\s*\([0-9a-z]{4}\)\s*$/i, "");
-  np.name = `${base} (${Date.now().toString(36).slice(-4)})`;
+  np.name = uniquePageTitle(project.pages, `${base} (${Date.now().toString(36).slice(-4)})`);
   const gmap = {};
   (np.elements || []).forEach(e => {
     e.id = nextId("e");
@@ -1635,6 +1650,7 @@ function emitEl(el, ind) {
   const nm = `name="${esc(el.name)}"`;
   if (el.type === "include") {
     attrs = [nm, `ref="${esc(pageNameById(el.ref))}"`, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`];
+    if (el.opacity != null && el.opacity !== 1) attrs.push(`opacity="${el.opacity}"`);
   } else {
     attrs = [nm, `x="${r(el.x)}"`, `y="${r(el.y)}"`, `w="${r(el.w)}"`, `h="${r(el.h)}"`,
              `opacity="${el.opacity != null ? el.opacity : 1}"`];
@@ -1667,6 +1683,33 @@ function groupRuns(page) {
     r.no = nos.get(r.groupId);
   });
   return runs;
+}
+
+// a memo: position, its size unless it is the default one, and the text; further lines are indented by four
+// spaces, so none of them can look like a heading or a fence of the Markdown
+// 备忘：位置、非默认时的大小、文字；后续行缩进四个空格，不会被当成 Markdown 的标题或代码围栏
+const MEMO_W = 180, MEMO_H = 70;
+function emitMemo(m) {
+  const w = r(m.w || MEMO_W), h = r(m.h || MEMO_H), size = w === MEMO_W && h === MEMO_H ? "" : `,${w},${h}`;
+  const text = xmlSafe(m.text).split(/\r\n|[\n\r\u2028\u2029]/).join("\n    ");
+  return `- \`@(${r(m.x)},${r(m.y)}${size})\` ${text || "(empty)"}\n`;
+}
+function parseMemos(txt, id) {
+  const memos = [];
+  let on = false, cur = null, gap = 0;          // in the section; the memo being read; blank lines after it
+  txt.split("\n").forEach(ln => {
+    const more = cur && /^(?: {4}|\t)(.*)$/.exec(ln);
+    if (more) { cur.text += "\n".repeat(gap + 1) + more[1]; gap = 0; return; }
+    if (cur && !ln.trim()) { gap++; return; }   // counts only if the memo goes on / 仅当后面还有续行时才算
+    cur = null; gap = 0;
+    if (/^\s*###/.test(ln)) { on = /Vibe Memos/.test(ln); return; }
+    if (/^\s*```/.test(ln)) { on = false; return; }
+    const m = on && ln.match(/^\s*-\s*`?@\((-?\d+),\s*(-?\d+)(?:,\s*(\d+),\s*(\d+))?\)`? ?(.*)$/);
+    if (!m) return;
+    cur = { id: id("m"), x: +m[1], y: +m[2], w: +m[3] || MEMO_W, h: +m[4] || MEMO_H, text: m[5].trim() === "(empty)" ? "" : m[5] };
+    memos.push(cur);
+  });
+  return memos;
 }
 
 function buildMarkdown() {
@@ -1704,7 +1747,7 @@ function buildMarkdown() {
 
     if (p.memos.length) {
       md += `### 💭 Vibe Memos\n`;
-      p.memos.forEach(m => { md += `- \`@(${r(m.x)},${r(m.y)})\` ${xmlSafe(m.text).replace(/[\n\r\u2028\u2029]/g, " ").trim() || "(empty)"}\n`; });
+      p.memos.forEach(m => { md += emitMemo(m); });
       md += "\n";
     }
     const links = p.elements.filter(e => e.linkTo);
@@ -1719,10 +1762,12 @@ function buildMarkdown() {
 
 // ---- parse Markdown back into the model / 将 Markdown 解析回模型 ----
 function parseMarkdown(md) {
+  md = md.replace(/\r\n?/g, "\n");
   const proj = { pages: [], activePageId: null, seq: 0 };
   let n = 0;
   const id = (pre) => pre + (++n);
   const linkFix = [], refFix = [];
+  const written = new Map();   // page → the name in its <screen>, which the links still use after its heading was edited / 标题改过后，链接仍用 <screen> 里的旧名
 
   // target: from readable "> Target: X" line (or legacy [TARGET:] marker)
   const targetM = md.match(/^>\s*Target:\s*(.+?)\s*$/m) || md.match(/\[TARGET:\s*([^\]]*)\]/);
@@ -1749,28 +1794,24 @@ function parseMarkdown(md) {
       // <screen name> holds the exact name; the heading wins only if it was edited by hand
       // <screen name> 是准确的页名；只有标题被手工改过时才以标题为准
       const exact = parseScreen(xmlM[1] + (xmlM[2] || ""), page, id, linkFix, refFix), shown = oneLine(exact);
+      if (exact) written.set(page, exact);
       if (shown && (shown === heading || shown === heading.replace(/\s*\(entry point\)$/, ""))) page.name = exact;
     }
 
     // outside the xml block only: a text of an element may look like this heading / 只在 xml 块之外找，元素文字可能与此标题相同
     const rest = xmlM ? bodyTxt.slice(0, xmlM.index) + "\n" + bodyTxt.slice(xmlM.index + xmlM[0].length) : bodyTxt;
-    const memoM = rest.match(/^[ \t]*###[^\n]*Vibe Memos[^\n]*\n([\s\S]*?)(?=\n###|\n```|$(?![\s\S]))/m);
-    if (memoM) {
-      memoM[1].split("\n").forEach(ln => {
-        const mm = ln.match(/^-\s*`?@\((\d+),\s*(\d+)\)`?\s*(.*)$/);
-        if (mm) page.memos.push({ id: id("m"), x: +mm[1], y: +mm[2], w: 180, h: 70, text: (mm[3].trim() === "(empty)" ? "" : mm[3].trim()) });
-      });
-    }
+    page.memos = parseMemos(rest, id);
     proj.pages.push(page);
   });
 
   proj.pages.forEach((p, i) => { if (!p.name.trim()) p.name = freePageName(proj.pages, i + 1); });   // when all other names are known
-  const byName = (nm) => proj.pages.find(p => p.name === nm);
+  const old = p => written.get(p) || p.name;
+  const byName = (nm) => proj.pages.find(p => p.name === nm && old(p) === nm) || proj.pages.find(p => old(p) === nm) || proj.pages.find(p => p.name === nm);
   linkFix.forEach(({ el, name }) => { const p = byName(name); el.linkTo = p ? p.id : null; });
   refFix.forEach(({ el, name }) => { const p = byName(name); el.ref = p ? p.id : null; });
 
   // home / 入口
-  const isNamedHome = p => oneLine(p.name) === homeName;
+  const isNamedHome = p => oneLine(old(p)) === homeName || oneLine(p.name) === homeName;
   let home = homeName ? proj.pages.find(p => p.isHome && isNamedHome(p)) || proj.pages.find(isNamedHome) : null;
   if (!home) home = proj.pages.find(p => p.isHome) || proj.pages[0];
   proj.pages.forEach(p => p.isHome = false);

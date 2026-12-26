@@ -43,7 +43,8 @@ The only place for design decisions and the data model. **Read it before changin
 - **输出**: Markdown 容器 + XML 风结构 + Vibe Memos + Links。
 - **不用控制注释**: `target` 与入口写成**可读平文行**：`> Target: X` 和 `> Entry point (first screen shown on app launch): \`Name\``，解析器从这两行读取（仍能读旧导出的 `[TARGET:]/[HOME:]`）。
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
-- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题。
+- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题，此时按 `<screen name>` 旧名写的链接仍指向该页。链接按页名解析，所以页名不能重复：`migrate()` 与改名都用 `uniquePageTitle()` 补上 ` (2)`。Page names are unique; links follow a page renamed in its heading.
+- **备忘 memos**: `- `@(x,y)` 文字`；大小不是默认的 180×70 时写 `@(x,y,w,h)`；多行文字的后续行缩进四个空格（`emitMemo()` / `parseMemos()`）。Further lines of a memo are indented by four spaces.
   `<screen name>` holds the exact name; the heading is its one-line form and wins only when it was edited by hand.
 - **XML 转义**: `esc()` 转义 `& < > "`，换行（含 U+2028/2029）和制表符写成 `&#10;` 等：文字绝不能让 Markdown 另起一行；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
   `xmlSafe()` drops characters that XML does not allow, on import, in `migrate()` and in every output. The xml block ends at a line that starts with the fence; backticks inside a line are text.
