@@ -505,11 +505,10 @@
   }
 
   // text of a label without the controls inside it / 标签文字，不含其中的控件
-  function labelText(lb, shownOnly) {      // shownOnly: also leave out the own text of a hidden lb / 同时略去隐藏的 lb 自身的文字
+  function labelText(lb) {
     let s = "";
-    const own = !shownOnly || isShown(lb);
     const walk = (n) => n.childNodes.forEach(c => {
-      if (c.nodeType === 3) { if (own || n !== lb) s += c.data; }
+      if (c.nodeType === 3) s += c.data;
       else if (c.nodeType === 1 && !/^(SELECT|BUTTON|TEXTAREA|SVG|STYLE|SCRIPT)$/i.test(c.tagName) && isShown(c)) { s += " "; walk(c); s += " "; }
     });
     walk(lb);
@@ -571,15 +570,17 @@
       return c ? { color: c.hex, opacity: round2(c.a * (parseFloat(cs.opacity) || 1)) } : { color: "#d0d0d0" };
     };
     // color and opacity of text; opacity 0 = not seen / 文字的颜色与透明度；0 表示看不见
+    const colorsOf = (v) => ((v || "").match(/[a-z][a-z-]*\([^()]*\)/gi) || []).map(parseColor).filter(Boolean);
     const fgOf = (cs, node) => {
       let c = parseColor(cs.webkitTextFillColor || cs.color) || { hex: "#1d2330", a: 1 };
       if (c.a < 0.01) {           // seen by its outline or its shadow / 靠描边或阴影显示
-        c = [parseFloat(cs.webkitTextStrokeWidth) > 0 && parseColor(cs.webkitTextStrokeColor), parseColor(cs.textShadow)].find(x => x && x.a >= 0.01) || c;
+        c = [parseFloat(cs.webkitTextStrokeWidth) > 0 && parseColor(cs.webkitTextStrokeColor), ...colorsOf(cs.textShadow)].find(x => x && x.a >= 0.01) || c;
       }
       for (let n = node; c.a < 0.01 && n; n = n.parentElement) {      // text filled with a gradient, also that of a parent / 渐变文字，渐变也可能在父元素上
         const back = win.getComputedStyle(n);
         if (!/text/.test(back.webkitBackgroundClip || back.backgroundClip) || (back.backgroundImage === "none" && !bgVisible(back))) continue;
-        const colors = (back.backgroundImage.match(/[a-z][a-z-]*\([^()]*\)/gi) || []).map(parseColor);
+        const colors = colorsOf(back.backgroundImage);
+        if (colors.length && !/url\(/i.test(back.backgroundImage) && !bgVisible(back) && colors.every(x => x.a < 0.01)) continue;      // nothing to see / 什么也看不见
         c = [...colors, parseColor(back.backgroundColor)].find(x => x && x.a >= 0.01) || { hex: parseInt(under.slice(3, 5), 16) < 110 ? "#ffffff" : "#1d2330", a: 1 };
         gradients++;
       }
@@ -590,13 +591,20 @@
     const seenText = (node, cs, read) => {
       let fg = fgOf(cs, node);
       if (fg.opacity) return { fg, t: read(node) };
-      // hide what cannot be seen, so that the text is read as shown: lines, capitals / 先隐藏看不见的部分，再按显示的样子读取（换行、大写）
-      const all = [node, ...node.querySelectorAll("*")].filter(n => n.style && !SKIP_TAGS.has(n.tagName) && isShown(n));
-      const seen = all.map(n => fgOf(win.getComputedStyle(n), n)), was = all.map(n => [n.style.getPropertyValue("visibility"), n.style.getPropertyPriority("visibility")]);
-      all.forEach((n, i) => { n.style.setProperty("transition", "none", "important"); n.style.setProperty("visibility", seen[i].opacity ? "visible" : "hidden", "important"); });
-      const t = read(node), first = all.findIndex((n, i) => seen[i].opacity && [...n.childNodes].some(c => c.nodeType === 3 && HAS_SIGN.test(c.data)));
-      all.forEach((n, i) => { n.style.removeProperty("visibility"); if (was[i][0]) n.style.setProperty("visibility", ...was[i]); });
-      return first < 0 ? { fg, t: "" } : { fg: seen[first], t };
+      // blank what cannot be seen for a moment, so that the rest is read as shown: spaces, lines, capitals
+      // 暂时把看不见的文字换成空格，其余部分按显示的样子读取（空格、换行、大写）
+      const tw = doc.createTreeWalker(node, 4), known = new Map([[node, fg]]), blanked = [];
+      let first = null;
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const p = n.parentElement;
+        if (!HAS_SIGN.test(n.data) || SKIP_TAGS.has(p.tagName)) continue;
+        if (!known.has(p)) known.set(p, isShown(p) ? fgOf(win.getComputedStyle(p), p) : fg);
+        if (known.get(p).opacity) first = first || known.get(p); else blanked.push([n, n.data]);
+      }
+      blanked.forEach(([n]) => { n.data = " "; });
+      const t = first ? read(node) : "";
+      blanked.forEach(([n, data]) => { n.data = data; });
+      return { fg: first || fg, t };
     };
     let gradients = 0, longTexts = 0, signs = 0;
     const clip = (t) => { if (t.length > 120) longTexts++; return cutText(t, 120); };
@@ -792,11 +800,11 @@
       // 标题和段落即使含图标/图片也保持为一段文字
       const wholeText = (HEADINGS.has(tag) || tag === "P") && !node.querySelector(EMBEDS) && !!textOf(node, 120);
       // the body is the page, not a sentence: its links, controls and lines stay apart / body 是整页，不是一句话：链接、控件和各行保持分开
-      const apart = depth < 0 && (!!node.querySelector("a[href], " + EMBEDS + ", " + MEDIA) || (!!node.querySelector("br") && textOf(node, Infinity).length > 120) ||
-        !/^(block|flow-root)$/.test(cs.display) || (!!textOf(node, 9) && [...node.querySelectorAll("*")].some(n => {
+      const apart = depth < 0 && [...node.children].some(n => !SKIP_TAGS.has(n.tagName)) && (!!node.querySelector("a[href], " + EMBEDS + ", " + MEDIA) || (!!node.querySelector("br") && textOf(node, Infinity).length > 120) ||
+        /flex|grid/.test(cs.display) || (!!textOf(node, 9) && [...node.querySelectorAll("*")].some(n => {
           if (SKIP_TAGS.has(n.tagName)) return false;
-          const c = win.getComputedStyle(n);              // a part with a place or a box of its own / 有自己位置或方框的部分
-          return !/^(inline|contents|none)$/.test(c.display) || /^(absolute|fixed)$/.test(c.position) || isBoxy(c);
+          const c = win.getComputedStyle(n);              // a part with a place of its own / 有自己位置的部分
+          return !/^(inline|contents|none)$/.test(c.display) || /^(absolute|fixed)$/.test(c.position);
         })));
       if (wholeText || (!apart && isTextLeaf(node))) {
         const { fg, t } = seenText(node, cs, n => textOf(n, Infinity)), text = clip(t);
@@ -854,7 +862,7 @@
           const g = doc.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect();
           x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
         }
-        const { fg, t } = seenText(node, cs, n => labelText(n, true));
+        const { fg, t } = seenText(node, cs, labelText);
         if (t) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
           Object.assign({ text: clip(t) }, fg)));
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
