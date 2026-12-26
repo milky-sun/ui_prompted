@@ -1677,8 +1677,9 @@ function repairIds(proj) {
   const all = proj.pages.flatMap(p => [p, ...lists(p).flat()]);
   proj.activePageId = text(proj.activePageId);
   all.forEach(o => { o.id = text(o.id); });
-  const top = all.reduce((n, o) => [o.id, text(o.groupId)].reduce((m, v) => Math.max(m, +(/\d+$/.exec(v) || [0])[0]), n), 0);
-  if (!(proj.seq >= top)) proj.seq = Number.isSafeInteger(top) ? top : 0;
+  const LIMIT = 1e12, seq = Number(proj.seq);     // beyond the limit counting would stop working / 超过上限后计数会失效
+  const top = all.reduce((n, o) => [o.id, text(o.groupId)].reduce((m, v) => { const k = +(/\d+$/.exec(v) || [0])[0]; return k < LIMIT ? Math.max(m, k) : m; }, n), 0);
+  proj.seq = Number.isInteger(seq) && seq >= top && seq < LIMIT ? seq : top;
   const used = new Set(all.map(o => o.id)), seen = new Set();
   const own = (o, prefix) => {
     if (!o.id || seen.has(o.id)) { do o.id = nextId(prefix); while (used.has(o.id)); used.add(o.id); }

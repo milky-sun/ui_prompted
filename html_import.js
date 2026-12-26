@@ -73,10 +73,17 @@
   // that of the page (for CSS). 与浏览器相同的顺序判断编码：BOM → 文件自己的声明 → 所属页面的编码（CSS）
   async function readText(file, fileMap, warnings) {
     const bytes = new Uint8Array(await file.arrayBuffer()), css = !/\.html?$/i.test(file.name);
-    const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? "utf-8" : bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "";
-    const head = String.fromCharCode(...bytes.subarray(0, 2048));
-    const named = css ? /^@charset "([^"]*)";/.exec(head) : /<meta\s[^>]*?charset\s*=\s*["']?\s*([^\s"'\/>;]+)/i.exec(head.replace(/<!--[\s\S]*?-->/g, ""));
-    const own = named ? named[1].trim().replace(/^utf-16(le|be)?$/i, "utf-8") : "";     // a name that can be read as ASCII is not UTF-16
+    const starts = (...b) => b.every((v, i) => bytes[i] === v);
+    const bom = starts(0xef, 0xbb, 0xbf) ? "utf-8" : starts(0xff, 0xfe) || (!css && starts(0x3c, 0, 0x3f, 0)) ? "utf-16le" : starts(0xfe, 0xff) || (!css && starts(0, 0x3c, 0, 0x3f)) ? "utf-16be" : "";
+    const ascii = new TextDecoder("latin1").decode(bytes);
+    let own = css ? (/^@charset "([^"]*)";/.exec(ascii) || ["", ""])[1] : "";
+    // read as HTML, so that comments, scripts and other attributes do not count / 按 HTML 解析，避免误认注释、脚本和其他属性
+    if (!css && !bom) for (const m of new DOMParser().parseFromString(ascii, "text/html").querySelectorAll("meta")) {
+      own = m.getAttribute("charset") || (/^content-type$/i.test((m.getAttribute("http-equiv") || "").trim()) && (/charset\s*=\s*["']?\s*([^\s"';]+)/i.exec(m.getAttribute("content") || "") || ["", ""])[1]) || "";
+      if (own) break;
+    }
+    own = own.trim().replace(/^utf-16(le|be)?$/i, "utf-8");     // a name that can be read as ASCII is not UTF-16
+    if (!own && !css && /\x1b\$[@B]/.test(ascii)) own = "iso-2022-jp";
     let dec = null;
     for (const label of [bom, own, css && fileMap.encoding]) if (label && !dec) {
       try { dec = new TextDecoder(label); } catch (e) { warnings.push(`Unknown text encoding "${cutText(label, 40)}" in ${cutText(file.name, 80)}`); }
@@ -397,6 +404,7 @@
     return walk(node);
   }
   const HAS_WORD = /[\p{L}\p{N}]/u;
+  const HAS_TEXT = /[\p{L}\p{N}\p{Extended_Pictographic}★☆]/u;     // also stars and emoji, but no separators / 含星号与 emoji，不含分隔符
 
   const H_ANY = "h1, h2, h3, h4, h5, h6";
 
@@ -558,7 +566,17 @@
       const side = ["Top", "Bottom", "Left", "Right"].find(s => sideVisible(cs, s)), c = side && parseColor(cs["border" + side + "Color"]);
       return c ? { color: c.hex, opacity: round2(c.a * (parseFloat(cs.opacity) || 1)) } : { color: "#d0d0d0" };
     };
-    const fgColorOf = (cs) => { const c = parseColor(cs.color); return (c && c.hex) || "#1d2330"; };
+    // color and opacity of text; opacity 0 = not seen / 文字的颜色与透明度；0 表示看不见
+    const fgOf = (cs) => {
+      let c = parseColor(cs.webkitTextFillColor || cs.color) || { hex: "#1d2330", a: 1 };
+      if (c.a < 0.01 && /text/.test(cs.webkitBackgroundClip || cs.backgroundClip)) {      // text filled with a gradient / 渐变文字
+        c = parseColor(cs.backgroundImage) || parseColor(cs.backgroundColor) || { hex: "#1d2330", a: 1 }; gradients++;
+      }
+      const own = parseFloat(cs.opacity);
+      return { color: c.hex, opacity: round2(c.a * (isNaN(own) ? 1 : own)) };
+    };
+    let gradients = 0, longTexts = 0;
+    const clip = (t) => { if (t.length > 120) longTexts++; return cutText(t, 120); };
 
     // a box is only visible if it differs from what is behind it / 与背后颜色相同的底色等于看不见
     const isBoxy = (cs) => (blend(parseColor(cs.backgroundColor), under) !== under) || borderVisible(cs) || shadowVisible(cs);
@@ -624,7 +642,7 @@
     // 广度优先：截断时保住浅层（结构性）元素
     const queue = [];
     // text directly in <body>: then the body is read like any other container / 文字直接写在 <body> 里时，把 body 当作普通容器读取
-    if ([...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_WORD.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
+    if (win.getComputedStyle(doc.body).visibility !== "hidden" && [...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_TEXT.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
     else for (const c of doc.body.children) queue.push({ node: c, depth: 0, groupKey: null, bg: pageBg });
 
     while (queue.length) {
@@ -633,7 +651,11 @@
       if (node.nodeType !== 1 || SKIP_TAGS.has(node.tagName)) continue;
       visited++;
       const cs = win.getComputedStyle(node);
-      const r = rectOf(node);
+      let r = rectOf(node);
+      if (depth < 0 && r.h < 2) {                  // body { height: 0 }: its text is seen all the same / 文字仍然可见
+        const range = doc.createRange(); range.selectNodeContents(node); const q = range.getBoundingClientRect();
+        r = { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height };
+      }
       if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) continue;
       if (isClipped(cs)) continue;
       if (r.w < 2 && r.h < 2) continue;
@@ -695,7 +717,8 @@
       // ---- media → box only (flattened, no bitmap) / 媒体一律只留框 ----
       if (tag === "VIDEO") { push(makeEl("video", node, cs, r, groupKey, bgVisible(cs) ? solid(parseColor(cs.backgroundColor).hex) : {})); continue; }
       if (tag === "SVG" && r.w <= 48 && r.h <= 48) {
-        push(makeEl("icon", node, cs, r, groupKey, { color: fgColorOf(cs), opacity: 1 }));
+        const fg = fgOf(cs);
+        push(makeEl("icon", node, cs, r, groupKey, { color: fg.color, opacity: fg.opacity || 1 }));
         continue;
       }
       if (tag === "IMG" || tag === "SVG" || tag === "CANVAS" || tag === "PICTURE") {
@@ -745,29 +768,29 @@
       // 标题和段落即使含图标/图片也保持为一段文字
       const wholeText = (HEADINGS.has(tag) || tag === "P") && !node.querySelector(EMBEDS) && !!textOf(node, 120);
       if (wholeText || isTextLeaf(node)) {
+        const fg = fgOf(cs), text = fg.opacity ? clip(textOf(node, Infinity)) : "";
         if (wholeText) node.querySelectorAll(MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
         });
         if (isBoxy(cs)) {
           // a boxy text leaf keeps its box: rect with the text inside
           // 有底色/边框的文本叶保留框：rect + 文字
-          const box = makeEl("rect", node, cs, r, groupKey, { text: textOf(node, 120), textPos: alignOf(cs) });
+          const box = makeEl("rect", node, cs, r, groupKey, { text, textPos: alignOf(cs) });
           if (parseInt(blend(parseColor(cs.backgroundColor), under).slice(3, 5), 16) < 110) {
             // a rect cannot keep the color of its text: on a dark box the text becomes its own element
             // rect 不保存文字颜色：深底上的文字另作一个元素，以保留原来的颜色
-            const t = Object.assign({}, box, { type: "text", color: fgColorOf(cs), opacity: 1 });
+            const t = Object.assign({}, box, { type: "text" }, fg);
             box.text = ""; box.textPos = null;
-            if (push(box)) push(t);
+            if (push(box) && text) push(t);
           } else push(box);
           continue;
         }
         const type = node.closest(H_ANY) && tag !== "A" ? "heading" : (tag === "A" ? "link" : "text");
-        const el = makeEl(type, node, cs, r, groupKey, { text: textOf(node, 120), textPos: alignOf(cs) });
-        el.color = fgColorOf(cs);                  // foreground color for text-likes / 文本类用前景色
-        el.opacity = 1;
+        const el = makeEl(type, node, cs, r, groupKey, { text, textPos: alignOf(cs) });
+        Object.assign(el, fg);                     // foreground color for text-likes / 文本类用前景色
         if (HEADINGS.has(tag)) el.note = tag.toLowerCase();
         if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + safeUrl(node.getAttribute("href")), 80);
-        push(el);
+        if (text) push(el);
         pushLines(node, cs, r, groupKey);
         continue;
       }
@@ -790,7 +813,7 @@
       const inner = blend(parseColor(cs.backgroundColor), bg);
       // a wrapped sentence with a control in it stays one text; its pieces would overlap
       // 含控件的多行句子保持为一段文字，拆开会互相重叠
-      const runs = [...node.childNodes].filter(c => c.nodeType === 3 && HAS_WORD.test(c.data));
+      const runs = [...node.childNodes].filter(c => c.nodeType === 3 && HAS_TEXT.test(c.data));
       const linesOf = (t) => { const g = doc.createRange(); g.selectNodeContents(t); return new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; };
       if (isInlineFlow(node) && runs.some(t => linesOf(t) > 1)) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -800,9 +823,9 @@
           const g = doc.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect();
           x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
         }
-        const t = labelText(node);
-        push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
-          { text: cutText(t, 120), color: fgColorOf(cs), opacity: 1 }));
+        const t = labelText(node), fg = fgOf(cs);
+        if (fg.opacity) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
+          Object.assign({ text: clip(t) }, fg)));
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg, button, select, table")) queue.push({ node: n, depth: depth + 1, groupKey: gk, bg: inner });
         });
@@ -811,18 +834,21 @@
       for (const c of node.childNodes) {
         if (c.nodeType === 1) queue.push({ node: c, depth: depth + 1, groupKey: gk, bg: inner });
         // text directly inside a container, next to other elements / 容器里与其他元素并列的文字
-        else if (c.nodeType === 3 && HAS_WORD.test(c.data)) {
+        else if (c.nodeType === 3 && HAS_TEXT.test(c.data)) {
           const range = doc.createRange(); range.selectNodeContents(c);
           const q = range.getBoundingClientRect();
           if (q.width < 2 || q.height < 2 || q.top + sy >= maxY - 2) continue;
           const t = c.data.replace(/\s+/g, " ").trim();
-          push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
-            { text: cutText(t, 120), color: fgColorOf(cs), opacity: 1 }));
+          const fg = fgOf(cs);
+          if (fg.opacity) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
+            Object.assign({ text: clip(t) }, fg)));
         }
       }
     }
 
     if (truncated) warnings.push("Truncated at " + maxElements + " elements — page is large, deeper details were omitted");
+    if (longTexts) warnings.push(longTexts + " text(s) longer than 120 characters were cut");
+    if (gradients) warnings.push(gradients + " text(s) filled with a gradient or an image got one plain color");
     if (tooDeep) warnings.push(tooDeep + " part(s) nested deeper than " + MAX_DEPTH + " levels were skipped");
     return { elements: out, iframes, warnings, stats: { emitted: out.length, visited, truncated } };
   }
