@@ -99,6 +99,7 @@ The only place for design decisions and the data model. **Read it before changin
   已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；超过 120 字的文字会截断；底图与渐变不导入。
 - **填写的值与网址 / Typed values and addresses**（user 2026-12-26）: 栏位有值时写 `(value)`（有 placeholder 时写 placeholder；`contenteditable`、`role=textbox` 同样，无论里面是什么，整个内容都只写 `(value)`；整页是编辑器时（`<body contenteditable>`）也一样）。网址经 `safeUrl()`：去掉 `?` 之后、像 `#access_token=…` 的片段、`user:password@`；`file:` 只留文件名；`mailto:` 等只留协议。警告面板也用它。新增任何写出网址或栏位值的地方都要经过`dropValues()` / `safeUrl()`。
   A field with a value says `(value)`, never the value. Every address goes through `safeUrl()`, also in warnings.
+- **颜色与编码 / Colors and encodings**: `parseColor()` 把 `oklch()`、`color()` 等画到 1×1 画布上换算。`readText()` 按浏览器的顺序判断编码（BOM → 文件的声明 → 页面的编码），判断不了就警告。Colors other than rgb() are converted by painting them; the encoding is found as a browser does, or there is a warning.
 - **CSS 的生效条件**: `<link>` 与 `@import` 的 media、layer、supports 条件都保留（`inlineCss()`），`<style>` 里的 `@import` 同样处理；网络上的或缺失的样式表给出警告。CSS takes effect as in the page; what cannot be used is reported.
 - **白底的 footer / video**: 这两种类型的 `#ffffff` 表示"未选颜色"（画成深色默认），导入真正的白底时写 `#fefefe`。A white footer or video is imported as `#fefefe`, because `#ffffff` means "no color chosen" there.
 

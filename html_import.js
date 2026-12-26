@@ -59,13 +59,27 @@
     return fileMap.get(p.split("/").pop()) || null;
   }
 
-  function readText(file) {
-    return new Promise((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(String(r.result));
-      r.onerror = () => rej(r.error || new Error("read failed"));
-      r.readAsText(file);
-    });
+  // The encoding as a browser finds it: byte order mark, then what the file names (<meta charset>, @charset), then
+  // that of the page (for CSS). 与浏览器相同的顺序判断编码：BOM → 文件自己的声明 → 所属页面的编码（CSS）
+  async function readText(file, fileMap, warnings) {
+    const bytes = new Uint8Array(await file.arrayBuffer()), css = !/\.html?$/i.test(file.name);
+    const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? "utf-8" : bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "";
+    const head = String.fromCharCode(...bytes.subarray(0, 2048));
+    const named = css ? /^@charset "([^"]*)";/.exec(head) : /<meta\s[^>]*?charset\s*=\s*["']?\s*([^\s"'\/>;]+)/i.exec(head.replace(/<!--[\s\S]*?-->/g, ""));
+    const own = named ? named[1].trim().replace(/^utf-16(le|be)?$/i, "utf-8") : "";     // a name that can be read as ASCII is not UTF-16
+    let dec = null;
+    for (const label of [bom, own, css && fileMap.encoding]) if (label && !dec) {
+      try { dec = new TextDecoder(label); } catch (e) { warnings.push(`Unknown text encoding "${cutText(label, 40)}" in ${cutText(file.name, 80)}`); }
+    }
+    if (!dec) {
+      try { new TextDecoder("utf-8", { fatal: true }).decode(bytes); dec = new TextDecoder("utf-8"); }
+      catch (e) {
+        dec = new TextDecoder("windows-1252");      // what browsers assume / 浏览器的默认假设
+        warnings.push(`${cutText(file.name, 80)} is not UTF-8 and does not name its encoding — its text may be wrong`);
+      }
+    }
+    if (!css) fileMap.encoding = dec.encoding;
+    return dec.decode(bytes);
   }
 
   // Put the text of imported files in the place of each @import, with its conditions (layer, supports, media).
@@ -79,7 +93,7 @@
       const ref = (m[1] || m[2] || m[3] || m[4] || m[5] || "").trim(), f = resolveRef(ref, fileMap);
       out += cssText.slice(at, m.index); at = m.index + m[0].length;
       if (!f) lostCss("CSS import", ref, warnings);
-      else if (!open.includes(f)) out += withConditions(await inlineCss(await readText(f), fileMap, warnings, [...open, f]), m[6].trim());
+      else if (!open.includes(f)) out += withConditions(await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, [...open, f]), m[6].trim());
     }
     return out + cssText.slice(at);
   }
@@ -128,7 +142,7 @@
       if (!f) { lostCss("stylesheet", href, warnings); link.remove(); continue; }
       const st = doc.createElement("style");
       if (media) st.setAttribute("media", media);
-      st.textContent = (await inlineCss(await readText(f), fileMap, warnings, [f])).replace(/<\/style/gi, "<\\/style");
+      st.textContent = (await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, [f])).replace(/<\/style/gi, "<\\/style");
       link.replaceWith(st);
     }
     // measuring must not touch the network (CSS @import and url(), poster, preload, refresh, ...): one policy
@@ -158,7 +172,7 @@
   }
 
   async function prepareHtmlFile(file, fileMap, warnings) {
-    const doc = new DOMParser().parseFromString(await readText(file), "text/html");
+    const doc = new DOMParser().parseFromString(await readText(file, fileMap, warnings), "text/html");
     const t = doc.querySelector("title");
     // becomes a page name: one line, like the browser shows it / 用作页名：与浏览器显示一致，合并为一行
     const line = (s) => xmlSafe(s).replace(/\s+/g, " ").trim();
@@ -233,17 +247,27 @@
   // ------------------------------------------------------------------
   // Style helpers / 样式辅助
   // ------------------------------------------------------------------
-  // input is getComputedStyle output only — always rgb()/rgba(); anything else
-  // (keywords, hex, color()) returns null and counts as "no background"
-  // 输入仅限 getComputedStyle 的 rgb()/rgba()；其余返回 null 视作无底色
+  // Input is getComputedStyle output (or a shadow that starts with a color). sRGB colors come as rgb()/rgba(); oklch(),
+  // lab(), color() and the like stay as they are and are converted by painting them. null = no color.
+  // 输入为 getComputedStyle 的结果。普通颜色是 rgb()/rgba()；oklch()、lab()、color() 等保持原样，通过实际绘制来换算
+  const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const painted = new Map();
+  const toHex = (rgb) => "#" + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
   function parseColor(c) {
-    const m = String(c || "").match(/rgba?\(([^)]+)\)/);
+    const m = /[a-z][a-z-]*\([^()]*\)/i.exec(c || "");
     if (!m) return null;
-    const parts = m[1].split(",").map(s => parseFloat(s));
-    const a = parts.length > 3 ? parts[3] : 1;
-    const hex = "#" + parts.slice(0, 3).map(v =>
-      Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
-    return { hex, a };
+    const rgb = /^rgba?\(([^)]+)\)/i.exec(m[0]), parts = rgb ? rgb[1].split(",").map(s => parseFloat(s)) : [];
+    if (parts.length >= 3) return { hex: toHex(parts.slice(0, 3)), a: parts.length > 3 ? parts[3] : 1 };
+    if (!painted.has(m[0])) {
+      const alpha = /\/\s*([\d.e+-]+)(%?)\s*\)$/i.exec(m[0]), solid = m[0].replace(/\s*\/[^)]*\)$/, ")");
+      let res = null;
+      if (CSS.supports("color", solid)) {
+        pen.clearRect(0, 0, 1, 1); pen.fillStyle = solid; pen.fillRect(0, 0, 1, 1);
+        res = { hex: toHex([...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)), a: /\/\s*none/i.test(m[0]) ? 0 : alpha ? parseFloat(alpha[1]) / (alpha[2] ? 100 : 1) : 1 };
+      }
+      painted.set(m[0], res);
+    }
+    return painted.get(m[0]);
   }
   // color c painted over the opaque color `base` / 把 c 叠在不透明的 base 上
   function blend(c, base) {
@@ -524,7 +548,9 @@
     // breadth-first: truncation keeps the shallow (structural) elements
     // 广度优先：截断时保住浅层（结构性）元素
     const queue = [];
-    for (const c of doc.body.children) queue.push({ node: c, depth: 0, groupKey: null, bg: pageBg });
+    // text directly in <body>: then the body is read like any other container / 文字直接写在 <body> 里时，把 body 当作普通容器读取
+    if ([...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_WORD.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
+    else for (const c of doc.body.children) queue.push({ node: c, depth: 0, groupKey: null, bg: pageBg });
 
     while (queue.length) {
       const { node, depth, groupKey, bg } = queue.shift();
@@ -673,7 +699,7 @@
 
       // ---- containers: visible box → rect + descend; transparent → descend only ----
       let gk = groupKey;
-      if (depth <= 2 && node.children.length && (SECTION_TAGS.has(tag) || r.h >= 120)) {
+      if (depth >= 0 && depth <= 2 && node.children.length && (SECTION_TAGS.has(tag) || r.h >= 120)) {
         gk = "g" + (++groupSeq);                   // section-level flat group / 区块级扁平分组
       }
       if (isBoxy(cs) && r.w * r.h >= 1200) {
@@ -749,8 +775,10 @@
 
     // iframes → sub-pages, ONE level only (nested iframes stay plain boxes)
     // iframe → 子页面，仅一层（更深的 iframe 只留普通框）
+    const encoding = fileMap.encoding;
     for (let i = 0; i < res.iframes.length; i++) {
       const info = res.iframes[i];
+      fileMap.encoding = encoding;
       const name = prepared.title + "_iframe" + (res.iframes.length > 1 ? "_" + (i + 1) : "");
       let subEls = [], subH = info.h;
       try {
