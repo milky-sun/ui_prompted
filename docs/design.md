@@ -128,8 +128,9 @@ The only place for design decisions and the data model. **Read it before changin
 
 ## 保存与性能 / Persistence and performance
 
-- **两个标签页 / Two tabs**: 保存是整份写入，所以：没有改动设计的标签页不写（只切换页面不算改动）；存储里是本页没见过的版本时不覆盖，显示 `#otherTab`，由用户选 `Load that version` 或 `Keep this one`，另一个版本可用一次撤销找回；选择之前本页不保存。只有关闭会丢失内容时（未选择、保存失败），浏览器才询问。写 `STORE_KEY` 的地方只有 `saveNow()`。
+- **两个标签页 / Two tabs**: 保存是整份写入，所以：没有改动设计的标签页不写（只切换页面不算改动）；存储里是本页没见过的版本时不覆盖，显示 `#otherTab`，由用户选 `Load that version` 或 `Keep this one`，另一个版本可用一次撤销找回；选择之前本页不保存。只有关闭会丢失内容时（未选择、保存失败、有未应用的代码编辑），浏览器才询问。写 `STORE_KEY` 的地方只有 `saveNow()`。
   A tab writes only what it changed, and never over a version it has not seen: the user chooses, and the other version is one undo away. Closing asks only if something would be lost.
+- **Export 与未应用的代码编辑**: JSON 文件保存的是设计，Export 先经 `settleCode()` 应用编辑；读不懂则停止并提示。Export applies code edits first, or stops and says why.
 - **保存**: localStorage 自动保存/自动加载；JSON 文件 Import/Export 用于备份迁移。`migrate()` 兼容旧数据。
 - **界面偏好 prefs**: `snapGrid/zoom/zoomFit/memoVisible/折叠状态` 存 `PREFS_KEY`（与项目 JSON 分开），`savePrefs/loadPrefs`，启动时应用。
 - **性能 perf**: 拖拽重绘用 `scheduleCanvas()`（requestAnimationFrame 每帧合并一次）；`save()` 防抖 300ms（`saveNow()` 立即落盘，`beforeunload` flush）。**保持轻量，避免大改/卡顿**。

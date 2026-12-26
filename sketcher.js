@@ -243,8 +243,9 @@ function loadPrefs() {
     if (p.collapsed) document.body.classList.add("tb-collapsed");
   } catch (e) {}
 }
-// save what is pending; the browser asks before closing only if something would be lost / 退出前落盘；只有会丢失内容时才让浏览器询问
-window.addEventListener("beforeunload", (e) => { if (!saveNow()) { e.preventDefault(); e.returnValue = "x"; } });
+// save what is pending; the browser asks before closing only if something would be lost: a change that is not saved, or code
+// edits that are not applied / 退出前落盘；只有会丢失内容（未保存的改动、未应用的代码编辑）时才让浏览器询问
+window.addEventListener("beforeunload", (e) => { if (!saveNow() || codeDirty) { e.preventDefault(); e.returnValue = "x"; } });
 
 // ---- Undo / Redo history / 撤销·重做历史 ----
 const undoStack = [], redoStack = [];
@@ -1618,8 +1619,12 @@ function restoreCode() {
 // Import / Export JSON / 导入导出
 // ====================================================================
 function exportJSON() {
+  // the file holds the design, so code edits that are not applied yet go into the design first / 文件保存的是设计，所以先应用未应用的代码编辑
+  const edited = mode === "code" && codeDirty;
+  if (!settleCode()) return;
+  if (edited) render();
   download(new Blob([JSON.stringify(project, null, 2)], { type: "application/json" }), CFG.jsonFilename);
-  toast("Exported JSON");
+  toast(edited ? "Code edits applied — exported JSON" : "Exported JSON");
 }
 
 // reset the whole project to a blank state (undoable) / 清空全部（可撤销）
