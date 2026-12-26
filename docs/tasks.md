@@ -39,13 +39,15 @@
 
 ### T-000035 round-review（2026-12-26、code-only）で見つかった害を直す
 
-- status: `open`
-- blockedBy: `—`
+- status: `blocked`
+- blockedBy: `user`
+- pending: `T-000035-1.md`
 - order: 30
 - origin: `review`
 - body: commit 2f12bea の製品コードを、コードだけを見る視点で調べた。どれも headless Chrome で再現済み。色と CSS の 2 件は T-000034 に足した
 - acceptance: 子の task がすべて done になり、直した所だけをもう一度 1 視点で見て、害が無い
 - note 2026-12-26: 直す計画: 原因は 3 つ。(A) 保存と取り込みの入口で確かめていない（T-000036・T-000038）、(B) 読み取れないものを黙って捨てる（T-000037・T-000040・T-000042）、(C) 操作や出力の道ごとに扱いが違う（T-000039・T-000041）。順は order のとおり、データが失われるものを先にする。B は「捨てるなら必ず知らせる」を design.md の決まりにしてから直す。確かめ方: 各 body の例を先にテストにして、今のコードで赤になることを見てから直す
+- progress 2026-12-26: whether to look at the last repairs once more before closing (pending-decision/T-000035-1.md)
 
 ### T-000036 2 つのタブで開くと、何も変えていない古いタブを閉じたときに、新しい保存が上書きされる
 
@@ -121,7 +123,7 @@
 
 ### T-000042 Import HTML で、oklch() の色・UTF-8 以外の文字・body 直下の文字が失われる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 70
 - parent: `T-000035`
@@ -129,6 +131,7 @@
 - body: (1) parseColor が rgb() だけを読むので、oklch() と color-mix() の色が全部落ちる（以前の見直しの note にもある）。(2) readText が常に UTF-8 で読み、Shift_JIS のページと CSS が文字化けする。(3) walkDom が body の子の要素だけを見るので、直下の文字が落ちる。どれも警告が出ない
 - acceptance: 3 つとも、元のページと同じ色・文字になるか警告が出る。node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: Colors, encodings and text directly in the body are the same as in the page or told; judged met on 8c684d0
 
 ### T-000043 キャンバスの要素を実際のダブルクリックで編集できるかを確かめる
 
@@ -222,5 +225,17 @@
 - acceptance: 6 つとも、ブラウザと同じになるか、警告が出るか、design.md の Known limits に理由がある。tests/import.js で確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: html_import.js
+- note 2026-12-26: 判定役が見つけた残り（警告は出る）: body の直下で <mark>one</mark>, <mark>two</mark>. のように色つきの語を記号だけでつなぐと、記号が落ちて箱に分かれる。flex の body が → と <br> だけだと空になる
+
+### T-000051 Import HTML の結果を、変更の前後で比べる入力集を作る
+
+- status: `open`
+- blockedBy: `—`
+- order: 95
+- origin: `review`
+- body: 振り返り（2026-12-26）で決めた。T-000042 の直しは、直すたびに別の書き方を壊し、判定が 6 回になった。どの後戻りも、既存のテストは全部通り、判定役が前の版と同じ入力で比べて初めて見つけた
+- acceptance: よくある書き方の HTML 30 件以上について、前の commit と今の結果の違いを 1 つの命令で一覧でき、わざと入れた後戻りがその一覧に出る。依存は増やさない
+- hold: `next-run`
+- SoT: tests/import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
