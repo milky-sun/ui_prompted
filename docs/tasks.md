@@ -14,7 +14,7 @@
 
 ### T-000020 ⌘/Ctrl+Z の割り当てと、止める呼び出しの検査を、テストで守る
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 71
 - origin: `review`
@@ -25,13 +25,14 @@
 
 ### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 72
 - origin: `found`
 - body: T-000013 で Import HTML の分は直した。Code 表示で未適用の編集があるときに、＋ New・Template・ページの削除や複製・JSON の Import・Clear を行い、その後 Apply すると、古い Code 欄の内容で全体が置き換わり、間の変更が警告なしに消える。⌘/Ctrl+Z で戻る
 - acceptance: 未適用の編集がある Code 表示で上の各操作を行い、その後 Apply しても、編集と操作の両方が残るか、操作の前に Apply か Discard を選ばせる。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: commit 4d9e082 と fe5822f。Code 以外から設計を変える操作は、先に未適用の編集を適用し、解析できなければ止める。Apply の後は開いていたページに留まる。Code 表示の裏で色が変わる経路も塞いだ。別の agent の 1 回目は不合格（同名ページで別のページを消した）、名前を一意にした後は満たす、3 通り壊して 3 通りとも赤。残り: 未適用の編集でページ名を別のページと同じ名前に変え、そのまま一覧で操作すると、名前を変えた側に当たる（⌘Z で戻る）。node tests/run.mjs は失敗 0
 
 ### T-000025 JSON の Import が失敗しても元の project が上書きされ、成功しても元に戻せない
 
