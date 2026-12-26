@@ -128,6 +128,13 @@ The only place for design decisions and the data model. **Read it before changin
 - **界面偏好 prefs**: `snapGrid/zoom/zoomFit/memoVisible/折叠状态` 存 `PREFS_KEY`（与项目 JSON 分开），`savePrefs/loadPrefs`，启动时应用。
 - **性能 perf**: 拖拽重绘用 `scheduleCanvas()`（requestAnimationFrame 每帧合并一次）；`save()` 防抖 300ms（`saveNow()` 立即落盘，`beforeunload` flush）。**保持轻量，避免大改/卡顿**。
 
+## 测试 / Tests
+
+- `node tests/run.mjs` 运行全部测试。结果要与设计本身比较，不能只比较前后两次输出是否一致。
+  Compare a result with the design itself, not only one output with another.
+- 一个测试比较几种输出（画面、Markdown、`ui.json`、PNG、打包）时，交付判定之前，在副本里把每种输出各弄坏一次，确认测试变红。
+  When a test compares several outputs, break each output once in a copy and see the test turn red before handing it over for judgement.
+
 ## 数据结构 / Data model
 ```
 project = { target, pages:[ { id, name, isHome, canvasW, canvasH,
