@@ -67,13 +67,14 @@
 
 ### T-000030 捨てたコードの編集が、JSON の Import や Redo の後も ⌘Z で戻り、Apply すると今の設計を置き換える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 5
 - origin: `review`
 - body: run の終わりの見直し（T-000010、コードだけ）が再現。codeDiscarded を snapshot()・flushEditSnap()・Code 欄の入力でしか捨てていない。(1) コードを編集して捨てる → 別の JSON を Import → ⌘Z → Apply で、読み込んだ project が前の設計に置き換わる。(2) 要素を足す → ⌘Z → コードを編集して捨てる → ⌘⇧Z → ⌘Z → Apply で、戻した要素が消える。どちらも Visual の ⌘Z で戻せるが、再読み込みの後は戻せない。(1) は T-000025 と同じ場所。flushEditSnap() の行を消しても赤くなるテストが無い
 - acceptance: (1)(2) の操作で、⌘Z が前の設計のコードを出さない。flushEditSnap() の経路も含めてテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: commit d1f78ee。捨てた編集に、その時の設計（designKey）を添えて持ち、設計が同じ間だけ ⌘Z で戻す。別の agent の判定で満たす、写しを 4 通り壊して 3 通りが赤（target だけの変更は、テストで守られていない）。node tests/run.mjs は失敗 0
 
 ### T-000031 テストの実行が、ページが固まると終わらず、途中で止めると一時 folder が残る
 
