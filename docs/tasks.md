@@ -14,7 +14,7 @@
 
 ### T-000033 Import HTML が、入力欄に入っている値とリンク先をそのまま取り込む
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 10
 - origin: `user`
