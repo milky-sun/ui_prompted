@@ -111,7 +111,7 @@ function primarySel() { return selObjs()[0] || null; }
 let memoVisible = true;
 let mode = "visual";       // 'visual' | 'code' | 'preview'
 let codeDirty = false;     // code edited but not applied / 代码已改未应用
-let codeDiscarded = null;  // code edits thrown away by the last action; ⌘/Ctrl+Z brings them back / 最近丢弃的代码编辑，可撤销找回
+let codeDiscarded = null;  // { text, design } code edits thrown away last, and the design they belong to / 最近丢弃的代码编辑，及其所属的设计
 let zoom = 1;              // canvas zoom factor / 画布缩放倍数
 let zoomFit = true;        // auto-fit to window / 自动适应窗口
 let clipboard = [];        // copied elements / 剪贴板（元素副本）
@@ -195,7 +195,6 @@ const undoStack = [], redoStack = [];
 const HMAX = 100;
 // capture the current state BEFORE a mutating action / 在改动前快照
 function snapshot() {
-  codeDiscarded = null;    // a later change of the design: the discarded text no longer fits / 之后设计已变，丢弃的文本作废
   undoStack.push(JSON.stringify(project));
   if (undoStack.length > HMAX) undoStack.shift();
   redoStack.length = 0;
@@ -208,7 +207,7 @@ function restoreState(json) {
   render();
 }
 function undo() {
-  if (codeDiscarded !== null) { restoreCode(); return; }
+  if (canRestoreCode()) { restoreCode(); return; }
   if (!undoStack.length) { toast("Nothing to undo"); return; }
   redoStack.push(JSON.stringify(project));
   restoreState(undoStack.pop());
@@ -1506,11 +1505,14 @@ function askUnapplied(m) {
     { label: "✕ Discard edits", danger: true, action: () => { discardCode(); setMode(m); toast("Edits discarded — ⌘/Ctrl+Z to restore"); } },
   ]);
 }
-// discarded code edits are kept until the design changes, so they can be brought back
-// 丢弃的代码编辑保留到设计下一次变化为止，可以找回
-function discardCode() { codeDiscarded = codeArea.value; codeDirty = false; }
+// Discarded code edits can be brought back only while the design is the one they were written for: applied to
+// another design they would replace it. Compared here, so that no way of changing the design can be forgotten.
+// 丢弃的代码编辑只有在设计仍是当时那一份时才能找回，否则应用后会覆盖新的设计。在此统一比较，不依赖各处改动时清除。
+function designKey() { return JSON.stringify([project.target, project.pages]); }
+function discardCode() { codeDiscarded = { text: codeArea.value, design: designKey() }; codeDirty = false; }
+function canRestoreCode() { return codeDiscarded !== null && codeDiscarded.design === designKey(); }
 function restoreCode() {
-  const text = codeDiscarded;
+  const text = codeDiscarded.text;
   codeDiscarded = null;
   if (mode !== "code") setMode("code");
   codeArea.value = text; updateHighlight(); codeDirty = true;
@@ -1913,7 +1915,7 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   // bring back code edits that were just discarded; in the Code view only while nothing was typed since
   // 找回刚丢弃的代码编辑；在 Code 视图里仅当之后没有再输入时
-  if (codeDiscarded !== null && mode !== "visual" && mod && k === "z" && !e.shiftKey && (mode === "code" ? !codeDirty : !typing)) {
+  if (mode !== "visual" && mod && k === "z" && !e.shiftKey && (mode === "code" ? !codeDirty : !typing) && canRestoreCode()) {
     e.preventDefault(); restoreCode(); return;
   }
   if (typing || mode !== "visual") return;
@@ -1954,7 +1956,6 @@ document.addEventListener("keydown", (e) => {
 let editSnap = null;
 function flushEditSnap() {
   if (editSnap === null) return;
-  codeDiscarded = null;
   undoStack.push(editSnap);
   if (undoStack.length > HMAX) undoStack.shift();
   redoStack.length = 0;

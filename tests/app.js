@@ -75,6 +75,13 @@ try{
   key(); ok("regenerate: ctrl+z restores the edits",codeArea.value===draft&&codeDirty);
   $("#cRegen").click(); type(gen+" "); key(); ok("regenerate: typing afterwards keeps the new text",codeArea.value===gen+" ");
   $("#cRegen").click(); setMode("visual"); addElement("text",9,9); undo(); ok("a later change of the design drops the discarded edits",mode==="visual"&&activePage().elements.every(e=>e.type!=="text"),mode);
+  // discarded code edits come back only while the design is the one they were written for, however it was changed
+  {const start=()=>{freshProject(); migrate(); undoStack.length=redoStack.length=0; setMode("visual"); addElement("button",50,50); setMode("code"); type(codeArea.value.replace('text="Button"','text="Old edit"')); viewBtn("visual").click(); menu()[1].click();}, kept=()=>mode==="visual"&&!codeDirty, texts=()=>activePage().elements.map(e=>e.text).join();
+   start(); undo(); ok("discarded code: undo at once brings it back",mode==="code"&&codeArea.value.includes("Old edit")&&codeDirty); discardCode(); setMode("visual");
+   start(); importProject({pages:[{id:"p1",name:"Imported",isHome:true,elements:[],memos:[]}],seq:1}); undo(); ok("discarded code: undo after a JSON import undoes the import",kept()&&activePage().name==="Home"&&texts()==="Button",[mode,project.pages]);
+   codeDiscarded=null; freshProject(); migrate(); undoStack.length=redoStack.length=0; setMode("visual"); addElement("button",50,50); undo(); setMode("code"); type(codeArea.value+" Old edit"); viewBtn("visual").click(); menu()[1].click(); redo(); undo(); ok("discarded code: undo after a redo undoes the redo",kept()&&texts()==="",[mode,texts()]); redo(); ok("discarded code: and redo works again",kept()&&texts()==="Button",texts());
+   start(); setSel("el",[activePage().elements[0].id]); render(); const f=document.querySelector("#pText"); f.dispatchEvent(new Event("focusin",{bubbles:true})); f.value="Panel"; f.dispatchEvent(new Event("input",{bubbles:true})); f.dispatchEvent(new Event("change",{bubbles:true})); const panel=texts(); undo(); ok("discarded code: undo after an edit in the panel undoes that edit",panel==="Panel"&&kept()&&texts()==="Button",[mode,panel,texts()]);
+   start(); setMode("preview"); addElement("text",5,5); key(); ok("discarded code: not in the preview either after a change",mode==="preview",mode); setMode("visual"); codeDiscarded=null;}
   ok("no dialog was opened",dialogs===0,dialogs);}
  // JSON import: a file that cannot be used changes nothing; one that can is undone by undo and survives Apply
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, said=()=>document.querySelector("#toast").textContent;
