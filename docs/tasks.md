@@ -99,4 +99,16 @@
 - acceptance: テストの書き方を決めている文書に 1〜2 行で入り、ほかの文書と矛盾しない
 - SoT: CLAUDE.md
 
+### T-000033 Import HTML が、入力欄に入っている値とリンク先をそのまま取り込む
+
+- status: `blocked`
+- blockedBy: `user`
+- pending: `T-000033-1.md`
+- order: 10
+- origin: `user`
+- body: 2026-12-26 の user の指示（以前に取り込んだ値の PII 処理）に伴う起票。取り込みは今も、type=text などの入力欄の value（placeholder が無いとき）と、注釈に書くリンク先（href と iframe の src、80 文字まで）を残す。保存した Web ページには、氏名・メール・file:/// の path・token を含む URL が入りうる。パスワード欄の値は T-000019 から取り込まない。repo の中と全履歴には、取り込みで入った値は無かった（見本の JSON 全 12 版と全 blob を検索）
+- acceptance: user の答えで決めた扱いのとおりに、入力欄の値とリンク先が、project・Markdown・ui.json・PNG に残るか残らないかをテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+- progress 2026-12-26: 入力欄の値とリンク先の扱い（A 落とす・B 伏せる・C 警告）の答えを待つ
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
