@@ -324,13 +324,13 @@
   }
 
   // a URL as the browser reads it: without line breaks and tabs / 与浏览器一致：去掉 URL 里的换行和制表符
-  function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ""); }
+  function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20\xa0]+|[\x00-\x20\xa0]+$/g, ""); }
 
   // Values typed into a saved page and secrets in addresses must not reach the project or an export.
   // A field that holds a value shows VALUE instead; an address keeps what a design needs: where the link goes.
   // 保存的网页里填写的值、网址里的秘密不得进入项目和导出：有值的栏位只写 VALUE；网址只保留"去哪里"。
   const VALUE = "(value)";
-  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role~="textbox" i], [role~="searchbox" i]';
+  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role~="textbox" i], [role~="searchbox" i], [role~="spinbutton" i]';
   const HELD = "data-ui-held";             // marks a field that held a value / 标记原本有值的栏位
   function fieldText(node) {
     return ["placeholder", "aria-placeholder", "data-placeholder"].map(n => node.getAttribute(n)).find(Boolean) || (node.hasAttribute(HELD) ? VALUE : "");
@@ -347,11 +347,16 @@
     doc.querySelectorAll("textarea").forEach(n => { if (n.textContent.trim()) n.setAttribute(HELD, ""); n.textContent = ""; });
     let docs = 0;
     doc.querySelectorAll(EDITABLE).forEach(n => {
-      if (!doc.contains(n) || n.matches("input, textarea, select, body, html")) return;
+      if (!doc.contains(n) || n.matches("input, textarea, select")) return;
       const inside = n.querySelector(EMBEDS + ", " + MEDIA);
       if (!n.textContent.trim() && !inside) return;
       if (n.querySelector(H_ANY + ", table")) docs++;                // a document in an editor / 编辑器里的整篇文档
-      n.textContent = VALUE; n.setAttribute(HELD, "");
+      let box = n;
+      if (n.matches("html, body")) {                                  // the page itself is the editor (often in an iframe) / 整页就是编辑器
+        box = doc.createElement("div"); box.setAttribute("role", "textbox");
+        doc.body.replaceChildren(box);
+      }
+      box.textContent = VALUE; box.setAttribute(HELD, "");
     });
     if (docs) warnings.push(docs + " editable area(s) held a whole document — only " + VALUE + " was imported for each");
   }
