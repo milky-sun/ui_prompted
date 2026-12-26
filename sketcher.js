@@ -807,7 +807,7 @@ function renderProps() {
       `<select id="pRef"><option value="">— Select —</option>${pageOpts(obj.ref)}</select></div>` +
       `<button class="tool" id="pFlatten" style="width:100%;margin-bottom:12px">🧩 Flatten to elements</button>`;
   } else {
-    html += `<div class="field"><label>Text (double-click element to edit)</label><input type="text" id="pText" value="${escapeHtml(obj.text || "")}"></div>`;
+    html += `<div class="field"><label>Text (double-click element to edit)</label>${/\n/.test(obj.text || "") ? `<textarea id="pText" rows="4">\n${escapeHtml(obj.text)}</textarea>` : `<input type="text" id="pText" value="${escapeHtml(obj.text || "")}">`}</div>`;
     if ((TYPES[obj.type] || {}).posPicker) {
       const cur = obj.textPos || TYPES[obj.type].textPos || "mc";
       const TPOS = ["tl","tc","tr","ml","mc","mr","bl","bc","br"];
@@ -1028,10 +1028,23 @@ function cloneInto(srcEls, offset) {
 function copySel() {
   if (selection.kind === "el" && selection.ids.length) {
     clipboard = selObjs().map(o => JSON.parse(JSON.stringify(o)));
+    clipboardOf = { project, names: new Map(project.pages.map(p => [p.id, p.name])) };
     toast(`Copied ${clipboard.length}`);
   }
 }
-function pasteSel() { if (clipboard.length) cloneInto(clipboard, 14); }
+// Ids hold only within one project object: Apply, undo and import make a new one and may give an id to another page.
+// Then links are found again by the name of the page. 编号只在同一个 project 对象内有效：Apply、撤销、导入会换成新的，此时按页名重新找链接目标
+let clipboardOf = null;
+function pasteSel() {
+  if (!clipboard.length) return;
+  const lost = new Set(), pageFor = (id) => {
+    const name = clipboardOf.names.get(id), p = project.pages.find(q => clipboardOf.project === project ? q.id === id : q.name === name);
+    if (!p && name !== undefined) lost.add(name);
+    return p ? p.id : null;
+  };
+  cloneInto(clipboard.map(s => ({ ...s, linkTo: s.linkTo ? pageFor(s.linkTo) : null, ref: s.ref ? pageFor(s.ref) : null })), 14);
+  if (lost.size) toast(`Pasted without the link to ${[...lost].map(n => `"${n}"`).join(", ")}: no such page now`);
+}
 function duplicateSel() { if (selection.kind === "el" && selection.ids.length) cloneInto(selObjs(), 14); }
 
 // canvas-level properties shown when nothing selected / 未选中时显示画面属性
@@ -1431,27 +1444,29 @@ function editTextInline(el) {
   if (inlineEditor) inlineEditor.remove();
   const r = canvas.getBoundingClientRect();
   const scale = r.width / cw();
-  const inp = document.createElement("input");
-  inp.type = "text"; inp.value = el.text || ""; inp.className = "inline-edit";
+  // a one-line field would drop the line breaks of a text / 单行输入框会丢掉换行
+  const many = /\n/.test(el.text || ""), inp = document.createElement(many ? "textarea" : "input");
+  if (many) inp.rows = Math.min(8, el.text.split("\n").length + 1); else inp.type = "text";
+  inp.value = el.text || ""; inp.className = "inline-edit";
   inp.style.left = (r.left + el.x * scale) + "px";
   inp.style.top  = (r.top + el.y * scale) + "px";
   inp.style.width = Math.max(60, el.w * scale) + "px";
   document.body.appendChild(inp);
   inlineEditor = inp;
   inp.focus(); inp.select();
-  const orig = el.text || "";
+  const orig = el.text || "", shown = inp.value;
   editSnap = JSON.stringify(project);   // pre-edit state; pushed on first change
   let done = false;
   const commit = (keep) => {
     if (done) return; done = true;
-    el.text = keep ? inp.value : orig;   // Escape restores original / Esc 还原
-    if (!keep) editSnap = null;          // no change kept → discard pending snapshot
+    el.text = keep && inp.value !== shown ? inp.value : orig;   // Escape restores original / Esc 还原
+    if (el.text === orig) editSnap = null;     // no change kept → discard pending snapshot
     save();
     inp.remove(); inlineEditor = null; renderCanvas(); renderProps();
   };
   inp.addEventListener("keydown", (ev) => {
     ev.stopPropagation();
-    if (ev.key === "Enter") { ev.preventDefault(); commit(true); }
+    if (ev.key === "Enter" && !(many && ev.shiftKey)) { ev.preventDefault(); commit(true); }
     else if (ev.key === "Escape") { ev.preventDefault(); commit(false); }
   });
   inp.addEventListener("blur", () => commit(true));
