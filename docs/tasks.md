@@ -35,17 +35,18 @@
 
 ### T-000025 JSON の Import が失敗しても元の project が上書きされ、成功しても元に戻せない
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 1
 - origin: `review`
 - body: T-000012 の見直しで再現。sketcher.js の #fileInput の処理は、中身を確かめる前に project を差し替え、snapshot() も呼ばない。elements の無いページを持つ JSON を読み込むと「Import failed」と出るが、壊れた project が localStorage に保存され、次の起動も失敗する見込み（起動の失敗は未確認）。Code 表示の未適用の編集も残り、Apply すると読み込んだ設計が古い設計で置き換わる。保存した project が失われる害なので、先に扱う
 - acceptance: 壊れた JSON を読み込んだ後、画面と localStorage の project が読み込む前と同じ。正しい JSON の読み込みは ⌘/Ctrl+Z で戻る。Code 表示に未適用の編集があっても、読み込んだ設計が Apply で消えない。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: commit 1d83199 と 4355b5d。読み込む file を先に検査し、描画か出力で失敗したら project・画面・undo と redo・未適用の Code の編集を元に戻す。成功した読み込みは ⌘Z で戻る。別の agent の 1 回目の判定は不合格（失敗する file でも編集だけが適用された）、直した後は満たす（不正な値の組合せ 448 件で問題 0 件、3 通り壊して 3 通りとも赤）。node tests/run.mjs は失敗 0
 
 ### T-000026 取り込み以外で、Markdown の往復により失われるものを無くす
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 101
 - origin: `review`
@@ -53,10 +54,11 @@
 - acceptance: (1)〜(5) の入力で、往復の後も画面と同じ内容が残る。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: sketcher.js
 - note 2026-12-26: 見直しの追加（手書きの Markdown だけ）: メモの行の字下げ、見出しの前の全角空白、Vibe Memos の見出しが 2 つあるとき、閉じ記号の後ろに文字があるときは、メモが読まれない
+- result 2026-12-26: commit c73467f。ページ名を必ず一意にし、見出しで改名したページへのリンクを追わせ、include の不透明度、メモの改行と大きさ、色の無い古いデータの既定色を残す。別の agent の判定で (1)〜(5) とも満たす、写しを 6 通り壊してすべて赤。旧版が書いた色なしの Markdown は、今までどおり白として読む（report-T-000015-1.md）。メモの全文が『(empty)』だと空になる。node tests/run.mjs は失敗 0
 
 ### T-000027 Import HTML で、CSS の一部が元のページと違う効き方をする
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 102
 - origin: `review`
