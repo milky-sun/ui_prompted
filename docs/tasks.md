@@ -91,13 +91,14 @@
 
 ### T-000032 複数の出力を比べるテストは、判定に出す前に出力ごとに 1 回壊して確かめると、テストの決まりに書く
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 70
 - origin: `review`
 - body: 振り返りの 3 番。T-000012 の判定が 4 回かかった。実装役が、前後の一致だけを見るテストを『確かめた』と考えていた。壊して試せば最初の 1 回で分かった
 - acceptance: テストの書き方を決めている文書に 1〜2 行で入り、ほかの文書と矛盾しない
 - SoT: CLAUDE.md
+- result 2026-12-26: commit e0094df。docs/design.md のテストの節に 1 項目で入れた（CLAUDE.md の変更は user の裁定が要るため、design.md にした）。別の agent の判定は満たす。指摘された重複 1 項目を削り、docs/README.md の索引に足した
 
 ### T-000033 Import HTML が、入力欄に入っている値とリンク先をそのまま取り込む
 

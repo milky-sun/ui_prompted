@@ -7,7 +7,7 @@ The only index. When you add a document, add a line here.
 | File | Contents |
 | --- | --- |
 | [../CLAUDE.md](../CLAUDE.md) | Overview, rules of this project |
-| [design.md](design.md) | Design decisions and data model. Read it before changing code |
+| [design.md](design.md) | Design decisions, data model and the rule for tests. Read it before changing code |
 | [../README.md](../README.md) | For users: scope, usage, features, output format, MCP server, tests |
 | [../examples/README.md](../examples/README.md) | The three complete examples (sketch, export, implementation) |
 | [tasks.md](tasks.md) | Task ledger: the source of truth for state, dependencies and acceptance |

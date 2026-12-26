@@ -130,8 +130,6 @@ The only place for design decisions and the data model. **Read it before changin
 
 ## 测试 / Tests
 
-- `node tests/run.mjs` 运行全部测试。结果要与设计本身比较，不能只比较前后两次输出是否一致。
-  Compare a result with the design itself, not only one output with another.
 - 一个测试比较几种输出（画面、Markdown、`ui.json`、PNG、打包）时，交付判定之前，在副本里把每种输出各弄坏一次，确认测试变红。
   When a test compares several outputs, break each output once in a copy and see the test turn red before handing it over for judgement.
 
