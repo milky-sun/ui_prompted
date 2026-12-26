@@ -124,5 +124,101 @@
 - acceptance: (a)〜(h) は、ブラウザと同じ結果になるか警告が出る。白い footer の文字が読める濃さで描かれる。tests/import.js で確かめ、node tests/run.mjs がすべて通る
 - hold: `next-run`
 - SoT: html_import.js
+- note 2026-12-26: round-review（2026-12-26）でも (d) と (g) を再現。(g) は @import だけでなく link でも起きる: site/b/index.html を選んでも site/a/style.css を使う。原因は resolveRef と buildFileMap が参照元の folder を見ないこと。「最も短いパスを優先」を無効にしても、今のテストは全部通る
+
+### T-000035 round-review（2026-12-26、code-only）で見つかった害を直す
+
+- status: `open`
+- blockedBy: `—`
+- order: 30
+- origin: `review`
+- body: commit 2f12bea の製品コードを、コードだけを見る視点で調べた。どれも headless Chrome で再現済み。色と CSS の 2 件は T-000034 に足した
+- acceptance: 子の task がすべて done になり、直した所だけをもう一度 1 視点で見て、害が無い
+- hold: `next-run`
+- note 2026-12-26: 直す計画: 原因は 3 つ。(A) 保存と取り込みの入口で確かめていない（T-000036・T-000038）、(B) 読み取れないものを黙って捨てる（T-000037・T-000040・T-000042）、(C) 操作や出力の道ごとに扱いが違う（T-000039・T-000041）。順は order のとおり、データが失われるものを先にする。B は「捨てるなら必ず知らせる」を design.md の決まりにしてから直す。確かめ方: 各 body の例を先にテストにして、今のコードで赤になることを見てから直す
+
+### T-000036 2 つのタブで開くと、何も変えていない古いタブを閉じたときに、新しい保存が上書きされる
+
+- status: `open`
+- blockedBy: `—`
+- order: 10
+- parent: `T-000035`
+- origin: `review`
+- body: beforeunload の saveNow が、変更の有無を見ずに project を localStorage に書く。別のタブで編集して保存した後に古いタブを閉じると、古い内容に戻る。localStorage を新しくしてから beforeunload を発火させて再現
+- acceptance: 変更していないタブを閉じても保存は変わらない。両方のタブで変えたときの扱い（後から書く側が知らせる等）を design.md に書き、テストで確かめる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000037 Code 表示で、読み取れなかった部分が、成功の表示のまま消える
+
+- status: `open`
+- blockedBy: `—`
+- order: 20
+- parent: `T-000035`
+- origin: `review`
+- body: parseMarkdown・parseScreen・parseEl が、読み取れない所を黙って捨てる。例: 閉じの ``` を消す・```xml を ``` に変えると要素が 0 件。`## Two` を `##Two` にするとページごと消える。<card> の中の <text>、<text>文字</text>、<group> の中の <group> の中身、2 つ続くコメントの 1 つ目が消える。x="auto" や opacity="x" は NaN になり、保存では null になる。settleCode が自動で適用するので、Apply を押さなくても起きる
+- acceptance: 例のどれも、取り込まれるか、行の分かるエラーになって設計が変わらない。数でない座標は保存されない。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000038 同じ id が 2 つある JSON、id が数値の JSON を取り込むと、削除で両方消え、選べない要素ができる
+
+- status: `open`
+- blockedBy: `—`
+- order: 30
+- parent: `T-000035`
+- origin: `review`
+- body: repairIds は空の id だけを補う。手で要素やページを写した JSON で起きる。⌘Z で戻せる
+- acceptance: 重複した id と数値の id が取り込みで直り、リンクと組が保たれる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000039 改行を含む文が、ダブルクリックして離れるだけで変わる。コピーした要素のリンクが、Apply の後の貼り付けで切れる
+
+- status: `open`
+- blockedBy: `—`
+- order: 40
+- parent: `T-000035`
+- origin: `review`
+- body: (1) editTextInline の commit が、変更が無くても 1 行の入力欄の値で上書きし、改行が消える。undo にも積まれない。(2) applyCode が id を全部振り直すので、先にコピーした要素の linkTo が無い id を指す（link="?"）
+- acceptance: (1) 触らずに離れると変わらない。(2) 貼り付けた要素のリンクが元のページを指すか、外れたと分かる。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000040 未適用のコードの編集があるとき、JSON の Export がそれを含まず、成功と表示する
+
+- status: `open`
+- blockedBy: `—`
+- order: 50
+- parent: `T-000035`
+- origin: `review`
+- body: exportJSON は project をそのまま書く。For AI は同じ状態を拒む。未適用の編集があるままタブを閉じても、確認が出ない
+- acceptance: Export が、編集を含むか、含まないことを知らせて止める。タブを閉じるときの扱いを決めて design.md に書く。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000041 画面では変わらない色と透明度が、Markdown と ui.json に書かれる
+
+- status: `open`
+- blockedBy: `—`
+- order: 60
+- parent: `T-000035`
+- origin: `review`
+- body: checkbox と radio は色を変えても絵が変わらず、text・heading・link・icon・radio・fab は透明度を変えても絵が変わらない。出力には書かれる。赤い要素を選んだ後に checkbox を置くだけで color="#ff0000" が出る
+- acceptance: どの型でも、画面に出る色と透明度だけが出力に書かれる（画面に反映するか、書かないかのどちらか）。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js, agent_export.js, webpage_design.html, mobile_design.html
+
+### T-000042 Import HTML で、oklch() の色・UTF-8 以外の文字・body 直下の文字が失われる
+
+- status: `open`
+- blockedBy: `—`
+- order: 70
+- parent: `T-000035`
+- origin: `review`
+- body: (1) parseColor が rgb() だけを読むので、oklch() と color-mix() の色が全部落ちる（以前の見直しの note にもある）。(2) readText が常に UTF-8 で読み、Shift_JIS のページと CSS が文字化けする。(3) walkDom が body の子の要素だけを見るので、直下の文字が落ちる。どれも警告が出ない
+- acceptance: 3 つとも、元のページと同じ色・文字になるか警告が出る。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
