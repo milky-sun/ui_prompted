@@ -100,7 +100,7 @@ The only place for design decisions and the data model. **Read it before changin
 - **填写的值与网址 / Typed values and addresses**（user 2026-12-26）: 栏位有值时写 `(value)`（有 placeholder 时写 placeholder；`contenteditable`、`role=textbox` 同样，无论里面是什么，整个内容都只写 `(value)`；整页是编辑器时（`<body contenteditable>`）也一样）。网址经 `safeUrl()`：去掉 `?` 之后、像 `#access_token=…` 的片段、`user:password@`；`file:` 只留文件名；`mailto:` 等只留协议。警告面板也用它。新增任何写出网址或栏位值的地方都要经过`dropValues()` / `safeUrl()`。
   A field with a value says `(value)`, never the value. Every address goes through `safeUrl()`, also in warnings.
 - **颜色与编码 / Colors and encodings**: `parseColor()` 把 `oklch()`、`color()` 等画到 1×1 画布上换算。`readText()` 按浏览器的顺序判断编码（BOM → 文件的声明 → 页面的编码），判断不了就警告。Colors other than rgb() are converted by painting them; the encoding is found as a browser does, or there is a warning.
-- **CSS 的生效条件**: `<link>` 与 `@import` 的 media、layer、supports 条件都保留（`inlineCss()`），`<style>` 里的 `@import` 同样处理；网络上的或缺失的样式表给出警告。CSS takes effect as in the page; what cannot be used is reported.
+- **CSS 的生效条件**: `<link>` 与 `@import` 的 media、layer、supports 条件都保留（`inlineCss()`），`<style>` 里的 `@import` 同样处理；与浏览器一致，只认位于其他规则之前的 `@import`；并入的文件经 `selfContained()` 补全括号，不影响外面的规则。引用从所在文件的文件夹解析（`resolveRef()`）；选择文件夹而文件不在原位时用同名文件并警告；网络上的或缺失的样式表给出警告。CSS takes effect as in the page, and references are resolved from the folder of the file that holds them; what cannot be used, or is found somewhere else, is reported.
 - **白底的 footer / video**: 这两种类型的 `#ffffff` 表示"未选颜色"（画成深色默认），导入真正的白底时写 `#fefefe`。A white footer or video is imported as `#fefefe`, because `#ffffff` means "no color chosen" there.
 
 ## 画布与编辑 / Canvas and editing

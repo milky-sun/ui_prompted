@@ -33,30 +33,40 @@
 
   function buildFileMap(files) {
     const map = new Map();   // normalized lowercase path → File
+    map.paths = new Map();   // File → that path; "" for files picked one by one, whose folders are unknown / 逐个选择的文件没有文件夹信息，记为 ""
     for (const f of files) {
       const rel = normPath(f.webkitRelativePath || f.name).toLowerCase();
-      map.set(rel, f);
-      const base = rel.split("/").pop();
-      if (!map.has(base)) map.set(base, f);
+      map.set(rel, f); map.paths.set(f, f.webkitRelativePath ? rel : "");
     }
     return map;
   }
 
-  // exact path → suffix match (shortest matching path wins) → basename
-  // 先精确路径，再后缀匹配（匹配路径最短者优先，避免吸到别目录同名文件），最后按文件名
-  function resolveRef(ref, fileMap) {
-    if (!ref || /^(https?:|data:|blob:|javascript:|#|mailto:)/i.test(ref)) return null;
-    let p = normPath(String(ref).split(/[?#]/)[0]).toLowerCase();
-    while (p.startsWith("../")) p = p.slice(3);
-    if (p.startsWith("/")) p = p.slice(1);
-    if (!p) return null;
-    if (fileMap.has(p)) return fileMap.get(p);
-    let best = null, bestLen = Infinity;
-    for (const [k, f] of fileMap) {
-      if (k.endsWith("/" + p) && k.length < bestLen) { best = f; bestLen = k.length; }
+  // The file that `ref` names, seen from the file `from`, as in a browser. Files picked one by one are found by name.
+  // In a folder a file that is not where the page says is still used if its name fits, and that is reported.
+  // 从 from 所在的文件夹解析 ref，与浏览器一致。逐个选择的文件按文件名找；选择文件夹时，位置不符但名字相同的文件仍会使用，并给出警告。
+  function resolveRef(ref, fileMap, from, warnings) {
+    ref = urlText(ref);
+    if (!ref || /^(#|[\\/]{2}|(?!file:|[a-z]:[\\/])[a-z][a-z0-9+.-]*:)/i.test(ref)) return null;       // the web, data:, ...
+    const plain = normPath(ref.split(/[?#]/)[0]).toLowerCase(), here = fileMap.paths.get(from) || "";
+    let p = plain; try { p = decodeURIComponent(plain); } catch (e) { /* a lone % / 单独的 % */ }
+    if (here && !/^(file:|[a-z]:\/)/.test(p)) {
+      for (const q of [plain, p]) {
+        const parts = q.startsWith("/") ? [here.split("/")[0]] : here.split("/").slice(0, -1);
+        for (const x of q.split("/")) if (x === "..") parts.pop(); else if (x && x !== ".") parts.push(x);
+        const f = fileMap.get(parts.join("/"));
+        if (f) return f;
+      }
     }
-    if (best) return best;
-    return fileMap.get(p.split("/").pop()) || null;
+    // most folders in common from the end, then the shortest path / 从末尾起相同的层数最多者，其次路径最短者
+    const want = p.split("/").filter(x => x && !/^\.\.?$/.test(x)).reverse();
+    let best = null, score = 0, path = "";
+    if (want.length) for (const [k, f] of fileMap) {
+      const have = k.split("/").reverse(); let n = 0;
+      while (n < want.length && have[n] === want[n]) n++;
+      if (n > score || (n && n === score && k.length < path.length)) { best = f; score = n; path = k; }
+    }
+    if (best && here) warnings.push(`${cutText(safeUrl(ref), 100)} is not where the page says — ${cutText(path, 100)} was used`);
+    return best;
   }
 
   // The encoding as a browser finds it: byte order mark, then what the file names (<meta charset>, @charset), then
@@ -82,26 +92,87 @@
     return dec.decode(bytes);
   }
 
-  // Put the text of imported files in the place of each @import, with its conditions (layer, supports, media).
-  // An import that cannot be used is reported, never dropped in silence. `open` = files being read, against cycles.
-  // 用文件内容替换 @import，并保留其条件（layer / supports / media）；用不了的要给出警告。open = 正在读取的文件，防循环。
-  const IMPORT = /\/\*[\s\S]*?\*\/|@import\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)|"([^"]*)"|'([^']*)')\s*([^;]*)(?:;|$)/gi;
-  async function inlineCss(cssText, fileMap, warnings, open = []) {
-    let out = "", at = 0;
-    for (const m of cssText.matchAll(IMPORT)) {
-      if (m[0].startsWith("/*")) continue;
-      const ref = (m[1] || m[2] || m[3] || m[4] || m[5] || "").trim(), f = resolveRef(ref, fileMap);
-      out += cssText.slice(at, m.index); at = m.index + m[0].length;
-      if (!f) lostCss("CSS import", ref, warnings);
-      else if (!open.includes(f)) out += withConditions(await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, [...open, f]), m[6].trim());
+  // ---- reading CSS / 读取 CSS ----
+  // End of the piece that starts at i: a comment, a string, url(...), an escape, or one character. What is inside
+  // such a piece is never a bracket or a rule. 从 i 开始的一个片段的结尾：注释、字符串、url(...)、转义或单个字符；片段内部不算括号或规则
+  const BARE_URL = /url\(\s*(?!["'\s])(?:\\[\s\S]|[^)\\])*\)?/iy;
+  function pieceEnd(s, i) {
+    const c = s[i];
+    if (c === "/" && s[i + 1] === "*") { const e = s.indexOf("*/", i + 2); return e < 0 ? s.length : e + 2; }
+    if (c === "\\") return Math.min(s.length, i + 2);
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < s.length && s[j] !== c && s[j] !== "\n") j += s[j] === "\\" ? 2 : 1;
+      return Math.min(s.length, s[j] === c ? j + 1 : j);
     }
-    return out + cssText.slice(at);
+    if ((c === "u" || c === "U") && !/[\w-]/.test(s[i - 1] || "")) { BARE_URL.lastIndex = i; const m = BARE_URL.exec(s); if (m) return i + m[0].length; }
+    return i + 1;
+  }
+  // index after the bracket that closes the one at i / 与 i 处括号配对的右括号之后
+  function bracketEnd(s, i) {
+    for (let depth = 0; i < s.length;) {
+      const j = pieceEnd(s, i);
+      if (j === i + 1) { if (/[({[]/.test(s[i])) depth++; else if (/[)}\]]/.test(s[i]) && --depth === 0) return j; }
+      i = j;
+    }
+    return i;
+  }
+  // A file may end inside a rule, a string or a comment, or have a "}" too many. Alone that harms only itself; put into
+  // another sheet it must not reach further. 文件可能在规则、字符串或注释中间结束，或多出一个 "}"；并入别的样式表时不能影响到外面
+  function selfContained(css) {
+    const open = []; let out = "";
+    for (let i = 0; i < css.length;) {
+      const j = pieceEnd(css, i), c = css[i]; let t = css.slice(i, j);
+      if (t.startsWith("/*")) { if (t.length < 4 || !t.endsWith("*/")) t += "*/"; }
+      else if (c === '"' || c === "'") {
+        // closed only if the last quote is not the first one and not escaped / 最后的引号既不是开头那个、也没有被转义，才算闭合
+        if (j === css.length && (t.length < 2 || !t.endsWith(c) || /(^|[^\\])(\\\\)*\\["']$/.test(t))) t = (/(^|[^\\])(\\\\)*\\$/.test(t) ? t.slice(0, -1) : t) + c;
+      } else if (c === "\\") { if (t.length < 2) t = ""; }
+      else if (t.length > 1) { if (!t.endsWith(")")) t += ")"; }
+      else if (/[({[]/.test(c)) open.push({ "(": ")", "{": "}", "[": "]" }[c]);
+      else if (c === open[open.length - 1]) open.pop();
+      else if (c === "}" && !open.length) t = "!";             // makes the next rule invalid, as it does alone / 与单独使用时一样，只让下一条规则无效
+      out += t; i = j;
+    }
+    return out + open.reverse().join("");
+  }
+  // Put imported files in the place of each @import, with its conditions (layer, supports, media). As in a browser, an
+  // @import counts only before all other rules. One that cannot be used is reported. `open` = files being read, against cycles.
+  // 用文件内容替换 @import，并保留其条件；与浏览器一致，只有位于其他规则之前的才有效；用不了的要给出警告。open = 正在读取的文件，防循环。
+  async function inlineCss(css, fileMap, warnings, from, open = []) {
+    let out = "", i = 0;
+    for (;;) {
+      const gap = /(?:\s|<!--|-->|\/\*[\s\S]*?\*\/)*/y; gap.lastIndex = i; i += gap.exec(css)[0].length;
+      const at = /^@(import|layer|charset)(?![\w-])/i.exec(css.slice(i, i + 12));
+      if (!at) break;
+      let j = i + at[0].length, text = "", block = false;
+      while (j < css.length && css[j] !== ";") {
+        if (css[j] === "{") { block = true; break; }
+        const e = css[j] === "(" ? bracketEnd(css, j) : pieceEnd(css, j), t = css.slice(j, e);
+        text += t.startsWith("/*") ? " " : t; j = e;
+      }
+      if (block) break;                          // "@layer a { ... }": the first rule / 第一条普通规则
+      const stmt = css.slice(i, j) + ";"; i = Math.min(j + 1, css.length);
+      if (/layer/i.test(at[1])) out += stmt + "\n";
+      if (!/import/i.test(at[1])) continue;
+      const m = /^\s*(?:url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|((?:[^)"'\\]|\\.)*))\s*\)|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')([\s\S]*)$/i.exec(text);
+      const ref = m && (m[1] || m[2] || m[3] || m[4] || m[5] || "").replace(/\\(.)/g, "$1").trim();
+      if (!ref) continue;                        // not valid in a browser either / 在浏览器中同样无效
+      const f = resolveRef(ref, fileMap, from, warnings);
+      if (!f) lostCss("CSS import", ref, warnings);
+      else if (!open.includes(f)) out += withConditions(selfContained(await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, f, [...open, f])), m[6].replace(/\/\*[\s\S]*?\*\//g, " ").trim()) + "\n";
+    }
+    return out + css.slice(i);
   }
   function withConditions(css, cond) {
-    const layer = /^layer(?:\(([^)]*)\))?(?=\s|$)/i.exec(cond); if (layer) cond = cond.slice(layer[0].length).trim();
-    const sup = /^supports\(((?:[^()]|\([^()]*\))*)\)/i.exec(cond); if (sup) cond = cond.slice(sup[0].length).trim();
-    if (layer) css = `@layer ${layer[1] || ""} {\n${css}\n}`;
-    if (sup) css = `@supports (${sup[1]}) {\n${css}\n}`;
+    let layer = null, sup = null;
+    if (/^layer(?![\w-])/i.test(cond)) {
+      const e = cond[5] === "(" ? bracketEnd(cond, 5) : 5;
+      layer = cond.slice(6, e - 1); cond = cond.slice(e).trim();
+    }
+    if (/^supports\(/i.test(cond)) { const e = bracketEnd(cond, 8); sup = cond.slice(9, e - 1); cond = cond.slice(e).trim(); }
+    if (layer !== null) css = `@layer ${layer} {\n${css}\n}`;
+    if (sup !== null) css = `@supports (${sup}) {\n${css}\n}`;
     return cond ? `@media ${cond} {\n${css}\n}` : css;
   }
   function lostCss(what, ref, warnings) {
@@ -115,7 +186,7 @@
 
   // make a parsed document self-contained, script-free and image-free
   // 把文档变成自包含、无脚本、无图片实体（只留框）
-  async function flattenDoc(doc, fileMap, warnings) {
+  async function flattenDoc(doc, fileMap, warnings, from) {     // from = the file of the page / 页面所在的文件
     doc.querySelectorAll("script, base, noscript").forEach(n => n.remove());
     // strip the remaining active-content vectors too: inline event handlers,
     // javascript: URLs, plugin tags. The measuring iframe is sandboxed, but the
@@ -125,7 +196,9 @@
     // 测量 iframe 有沙箱，但兜底路径会摘掉沙箱，所以标记本身必须无害。
     doc.querySelectorAll("object, embed, applet").forEach(n => n.remove());
     dropValues(doc, warnings);
-    const sheets = [...doc.querySelectorAll('link[rel~="stylesheet" i]')].map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
+    const sheets = [...doc.querySelectorAll("link")].filter(l => /(^|\s)stylesheet(\s|$)/i.test(l.getAttribute("rel") || "") ||
+      // <link rel="preload" as="style" onload="this.rel='stylesheet'">: in effect once loaded / 预加载后再切换为样式表的写法
+      (/^style$/i.test(l.getAttribute("as") || "") && /\brel\s*=\s*(["'])stylesheet\1/i.test(l.getAttribute("onload") || ""))).map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
     const URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href", "data"];
     for (const el of doc.querySelectorAll("*")) {
       for (const name of el.getAttributeNames()) {
@@ -133,16 +206,18 @@
         else if (URL_ATTRS.includes(name) && /^\s*javascript:/i.test(el.getAttribute(name) || "")) el.removeAttribute(name);
       }
     }
+    const intoStyle = (st, css) => { st.textContent = css.replace(/<\/style/gi, "<\\/style"); };   // would end the element / 否则会提前结束 <style>
     for (const st of doc.querySelectorAll("style")) {
-      if (/@import/i.test(st.textContent)) st.textContent = await inlineCss(st.textContent, fileMap, warnings);
+      if (/@import/i.test(st.textContent)) intoStyle(st, await inlineCss(st.textContent, fileMap, warnings, from));
     }
     for (const { link, media } of sheets) {
-      const href = (link.getAttribute("href") || "").trim(), f = resolveRef(href, fileMap);
+      const href = (link.getAttribute("href") || "").trim();
       if (!href || link.hasAttribute("disabled") || /\balternate\b/i.test(link.getAttribute("rel"))) { link.remove(); continue; }   // not in effect in a browser either
+      const f = resolveRef(href, fileMap, from, warnings);
       if (!f) { lostCss("stylesheet", href, warnings); link.remove(); continue; }
       const st = doc.createElement("style");
       if (media) st.setAttribute("media", media);
-      st.textContent = (await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, [f])).replace(/<\/style/gi, "<\\/style");
+      intoStyle(st, await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, f, [f]));
       link.replaceWith(st);
     }
     // measuring must not touch the network (CSS @import and url(), poster, preload, refresh, ...): one policy
@@ -177,12 +252,12 @@
     // becomes a page name: one line, like the browser shows it / 用作页名：与浏览器显示一致，合并为一行
     const line = (s) => xmlSafe(s).replace(/\s+/g, " ").trim();
     const title = line(t && t.textContent) || line(file.name.replace(/\.[^.]*$/, "")) || "Imported page";
-    return { html: await flattenDoc(doc, fileMap, warnings), title };
+    return { html: await flattenDoc(doc, fileMap, warnings, file), title };
   }
 
-  async function prepareHtmlString(htmlString, fileMap, warnings) {
+  async function prepareHtmlString(htmlString, fileMap, warnings, from) {
     const doc = new DOMParser().parseFromString(htmlString, "text/html");
-    return flattenDoc(doc, fileMap, warnings);
+    return flattenDoc(doc, fileMap, warnings, from);
   }
 
   // ------------------------------------------------------------------
@@ -784,9 +859,9 @@
       try {
         let subHtml = null;
         if (info.srcdoc) {
-          subHtml = await prepareHtmlString(info.srcdoc, fileMap, warnings);
+          subHtml = await prepareHtmlString(info.srcdoc, fileMap, warnings, main);
         } else if (info.src) {
-          const f = resolveRef(info.src, fileMap);
+          const f = resolveRef(info.src, fileMap, main, warnings);
           if (f) subHtml = (await prepareHtmlFile(f, fileMap, warnings)).html;
           else warnings.push("iframe content not in the selected files: " + safeUrl(info.src));
         }

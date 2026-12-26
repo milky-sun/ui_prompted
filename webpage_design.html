@@ -348,7 +348,7 @@ window.APP_CONFIG = {
       draw(g, el) {
         const op = el.opacity != null ? el.opacity : 1;
         rect(g, 0, 0, el.w, el.h, el.color === "#ffffff" || !el.color ? "#2b2f3a" : el.color, op, "none", 0);
-        label(g, el.w / 2, el.h / 2 + 5, el.text || "© 2026 Company", ink(el, "#c4c9d2"), 13, "middle");
+        label(g, el.w / 2, el.h / 2 + 5, el.text || "© 2026 Company", el.color === "#ffffff" || !el.color ? "#c4c9d2" : ink(el, "#4a4f59"), 13, "middle");
       },
     },
     sidebar: {

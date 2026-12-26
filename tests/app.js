@@ -227,12 +227,12 @@ try{
   const drawn=(type,color,opacity)=>{const g=document.createElementNS(SVGNS,"g"); drawShapes(g,sample(type,color,opacity),0); return texts(g);};
   const types=Object.keys(TYPES), DARK=["#101828","#0d6efd","#7a1f1f"], bad=L=>L.filter(t=>t.bg&&contrast(t.fill,t.bg)<3);
   const SHARED={include:"#3a6dd0",select:"#444444,#8a8f99",checkbox:"#2563eb,#1d2330",radio:"#1d2330",tabs:"#2563eb,#4a4f59,#4a4f59",dialog:"#1d2330,#8a8f99,#4a4f59,#ffffff",toast:"#ffffff",text:"self",rect:"#1d2330",image:"#8a8f99",icon:"self",divider:"",button:"#1d2330",card:"#1d2330",list:Array(5).fill("#4a4f59").join()};
-  const LIGHT=CFG.types.navbar?{...SHARED,heading:"self",link:"self",input:"#444444",textarea:"#444444",navbar:"#1d2330,#4a4f59,#4a4f59,#4a4f59,#4a4f59",header:"#1d2330,#8a8f99",footer:"#c4c9d2",sidebar:"#4a4f59,#4a4f59,#4a4f59",section:"#8a8f99",table:"#1d2330,#1d2330,#1d2330",video:"#2b2f3a"}
+  const LIGHT=CFG.types.navbar?{...SHARED,heading:"self",link:"self",input:"#444444",textarea:"#444444",navbar:"#1d2330,#4a4f59,#4a4f59,#4a4f59,#4a4f59",header:"#1d2330,#8a8f99",footer:"#4a4f59",sidebar:"#4a4f59,#4a4f59,#4a4f59",section:"#8a8f99",table:"#1d2330,#1d2330,#1d2330",video:"#2b2f3a"}
    :{...SHARED,textfield:"#444444",toggle:"",topbar:"#ffffff,#ffffff,#ffffff",bottombar:"#5b9dff,#8a8f99,#8a8f99",sheet:"#1d2330",fab:"#ffffff"};
   const fills=(t,c,op)=>drawn(t,c,op).map(x=>["heading","text","link","icon"].includes(t)&&x.fill===c?"self":x.fill).join();   // text whose color is the element's own
   const light=Object.fromEntries(types.map(t=>[t,fills(t,"#fff7e0")]));
   ok("light fill: text colors as before",types.every(t=>light[t]===LIGHT[t]),types.filter(t=>light[t]!==LIGHT[t]).map(t=>[t,light[t]]));
-  ok("white fill: text colors as on a light fill",types.every(t=>fills(t,"#ffffff")===light[t]),types.filter(t=>fills(t,"#ffffff")!==light[t]));
+  ok("white fill: text colors as on a light fill",types.every(t=>fills(t,"#ffffff")===(t==="footer"?"#c4c9d2":light[t])),types.filter(t=>fills(t,"#ffffff")!==light[t]));   // a white footer means "no color chosen" and is dark
   const onFill=types.filter(t=>drawn(t,"#fff7e0").some(x=>x.bg==="#fff7e0"));
   ok("the check sees the types that write on their own fill",["button","rect","select","tabs","dialog","card","list","image"].every(t=>onFill.includes(t)),onFill);
   DARK.forEach(c=>{const f=types.flatMap(t=>bad(drawn(t,c)).map(x=>[t,x.text,x.fill,x.bg])); ok("dark fill "+c+": every text is readable",!f.length,f);});
