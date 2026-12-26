@@ -45,7 +45,7 @@
 
 ### T-000026 取り込み以外で、Markdown の往復により失われるものを無くす
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 101
 - origin: `review`
