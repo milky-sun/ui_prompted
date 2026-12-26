@@ -26,7 +26,7 @@
 
 ### T-000034 Import HTML で、まれな書き方の CSS が警告なしで効かない。白い footer の文字が薄い
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 80
 - origin: `review`
