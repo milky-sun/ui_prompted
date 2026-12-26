@@ -150,4 +150,59 @@
 - hold: `next-run`
 - SoT: sketcher.js
 
+### T-000045 Undo の後に貼り付けると、リンクが別の page を指すか消える
+
+- status: `open`
+- blockedBy: `—`
+- order: 121
+- parent: `T-000035`
+- origin: `review`
+- body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
+- acceptance: page の id で探し、Undo の後も元の page を指す。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+
+### T-000046 透明な body の直下に文字があると、page 全体が取り込まれない
+
+- status: `open`
+- blockedBy: `—`
+- order: 122
+- parent: `T-000035`
+- origin: `review`
+- body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
+- acceptance: 見出しが取り込まれる。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+
+### T-000047 body の直下に文字があると、並んだリンクが 1 つの文字に潰れる
+
+- status: `open`
+- blockedBy: `—`
+- order: 123
+- parent: `T-000035`
+- origin: `review`
+- body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
+- acceptance: リンクが 1 つずつ行き先つきで残る。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+
+### T-000048 親の文字色が透明だと、見えている子の文字が消える
+
+- status: `open`
+- blockedBy: `—`
+- order: 124
+- parent: `T-000035`
+- origin: `review`
+- body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
+- acceptance: 見える部分の文字と色が残る。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+
+### T-000049 contenteditable=inherit の本文が (value) に置き換わる
+
+- status: `open`
+- blockedBy: `—`
+- order: 125
+- parent: `T-000035`
+- origin: `review`
+- body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
+- acceptance: 見出しと本文が残り、編集できる欄は隠れたまま。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
