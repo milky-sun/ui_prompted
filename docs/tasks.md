@@ -104,7 +104,7 @@
 
 ### T-000041 画面では変わらない色と透明度が、Markdown と ui.json に書かれる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 60
 - parent: `T-000035`
@@ -112,6 +112,7 @@
 - body: checkbox と radio は色を変えても絵が変わらず、text・heading・link・icon・radio・fab は透明度を変えても絵が変わらない。出力には書かれる。赤い要素を選んだ後に checkbox を置くだけで color="#ff0000" が出る
 - acceptance: どの型でも、画面に出る色と透明度だけが出力に書かれる（画面に反映するか、書かないかのどちらか）。node tests/run.mjs がすべて通る
 - SoT: sketcher.js, agent_export.js, webpage_design.html, mobile_design.html
+- result 2026-12-26: Every type draws its color and opacity; tested for all types of both pages; judged met
 
 ### T-000042 Import HTML で、oklch() の色・UTF-8 以外の文字・body 直下の文字が失われる
 
