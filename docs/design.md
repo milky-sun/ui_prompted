@@ -106,6 +106,8 @@ The only place for design decisions and the data model. **Read it before changin
 
 - **视图模式 view modes**: `mode = visual | code | preview`，由 `body.mode-*` class 控制可见性。
 - **渲染**: SVG。元素层 `#elLayer` / 备忘层 `#memoLayer`（可折叠）/ 选中层 `#overlay`。
+- **画面与输出一致 color and opacity**: 每种类型都必须画出 `el.color` 与 `el.opacity`，因为 Markdown 和 `ui.json` 会写出它们。没有底框的类型（文字、图标、radio、fab）设 `fade: true`，整体变淡。`tests/app.js` 对所有类型检查"画出 = 写出"。
+  Every type draws its color and opacity, because the outputs state them. The test covers every type.
 - **底色上的文字颜色 text on a fill**: 画在 `el.color` 上的文字一律经 `ink(el, 默认色)`：白色比默认色更易读（深色底）时用白色，否则不变。PNG 走同一段绘制代码。新类型也要这样写（`tests/app.js` 会检查所有类型）。
   Text drawn on the element's own fill goes through `ink(el, usual color)`: white where white is easier to read, unchanged otherwise. The test covers every type.
 - **画面尺寸 canvas size**: 每页独立 `canvasW/canvasH`，预设见 `CANVAS_PRESETS`，与 `<screen width height>` 联动。

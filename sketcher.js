@@ -31,17 +31,17 @@ const TYPES = Object.assign({
     draw(g, el) {
       const op = el.opacity != null ? el.opacity : 1;
       const cy = el.h / 2;
-      rect(g, 0, cy - 8, 16, 16, "#ffffff", op, "#3a3d47", 3);
-      label(g, 8, cy + 5, "✓", "#2563eb", 13, "middle", 700);
+      rect(g, 0, cy - 8, 16, 16, el.color, op, "#3a3d47", 3);
+      label(g, 8, cy + 5, "✓", ink(el, "#2563eb"), 13, "middle", 700);
       label(g, 24, cy + 5, el.text || "Checkbox", "#1d2330", 14, "start");
     },
   },
   radio: {
-    label: "◉ Radio", w: 160, h: 24, text: "Radio",
+    label: "◉ Radio", w: 160, h: 24, text: "Radio", fade: true,
     draw(g, el) {
       const cy = el.h / 2;
-      circle(g, 8, cy, 8, "#ffffff", "#3a3d47");
-      circle(g, 8, cy, 4, "#2563eb", "none");
+      circle(g, 8, cy, 8, el.color, "#3a3d47");
+      circle(g, 8, cy, 4, ink(el, "#2563eb"), "none");
       label(g, 24, cy + 5, el.text || "Radio", "#1d2330", 14, "start");
     },
   },
@@ -642,12 +642,14 @@ function drawShapes(g, el, depth) {
   }
   const t = TYPES[el.type];
   if (t && t.draw) {
+    // types without a box of their own fade as a whole / 没有底框的类型整体变淡
+    if (t.fade && el.opacity != null && el.opacity !== 1) g.setAttribute("opacity", el.opacity);
     t.draw(g, el);
   } else {
     // unknown type (e.g. md from another platform pasted into Code view) / 未知类型兜底
     const op = el.opacity != null ? el.opacity : 1;
-    rect(g, 0, 0, el.w, el.h, "#f0f0f0", op, "#c4c9d2", 4);
-    label(g, 6, 16, "? " + el.type, "#8a8f99", 11, "start");
+    rect(g, 0, 0, el.w, el.h, colorChosen(el) ? el.color : "#f0f0f0", op, "#c4c9d2", 4);
+    label(g, 6, 16, "? " + el.type, ink(el, "#8a8f99"), 11, "start");
   }
 }
 

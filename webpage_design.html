@@ -233,21 +233,21 @@ window.APP_CONFIG = {
   ],
   types: {
     heading: {
-      label: "H Heading", w: 320, h: 40, text: "Heading", color: "#1d2330", textPos: "ml",
+      label: "H Heading", w: 320, h: 40, text: "Heading", color: "#1d2330", fade: true, textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 16), 34);
         fitLabel(g, el, el.text || "Heading", el.color || "#1d2330", s, 34, 48, 700);
       },
     },
     text: {
-      label: "T Text", w: 280, h: 24, text: "Paragraph text", color: "#1d2330", textPos: "ml",
+      label: "T Text", w: 280, h: 24, text: "Paragraph text", color: "#1d2330", fade: true, textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 12), 28);
         fitLabel(g, el, el.text || "Text", el.color || "#1d2330", s, 16, 28);
       },
     },
     link: {
-      label: "🔗 Link", w: 120, h: 22, text: "Link", color: "#2563eb", textPos: "ml",
+      label: "🔗 Link", w: 120, h: 22, text: "Link", color: "#2563eb", fade: true, textPos: "ml",
       draw(g, el) {
         const s = Math.min(Math.max(el.h * 0.7, 12), 24), p = textXY(el, s);
         if (!fitLabel(g, el, el.text || "Link", el.color || "#2563eb", s, 16, 28)) return;   // wrapped: no underline
@@ -273,7 +273,7 @@ window.APP_CONFIG = {
       },
     },
     icon: {
-      label: "★ Icon", w: 40, h: 40, text: "★", color: "#1d2330",
+      label: "★ Icon", w: 40, h: 40, text: "★", color: "#1d2330", fade: true,
       draw(g, el) {
         const s = Math.min(el.w, el.h) * 0.82;
         label(g, el.w / 2, el.h / 2 + s * 0.35, el.text || "★", el.color || "#1d2330", s, "middle");

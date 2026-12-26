@@ -204,7 +204,7 @@ window.APP_CONFIG = {
   // 每个类型：默认值，及可选 textPos / posPicker / place()，draw 使用引擎辅助函数。
   types: {
     text: {
-      label: "T Text", w: 160, h: 28, text: "Text", color: "#1d2330", textPos: "ml",
+      label: "T Text", w: 160, h: 28, text: "Text", color: "#1d2330", fade: true, textPos: "ml",
       draw(g, el) {
         // plain text label, no box / 纯文本，无边框
         const s = Math.min(Math.max(el.h * 0.7, 12), 28), p = textXY(el, s);
@@ -229,7 +229,7 @@ window.APP_CONFIG = {
       },
     },
     icon: {
-      label: "★ Icon", w: 44, h: 44, text: "★", color: "#1d2330",
+      label: "★ Icon", w: 44, h: 44, text: "★", color: "#1d2330", fade: true,
       draw(g, el) {
         const s = Math.min(el.w, el.h) * 0.82;
         label(g, el.w / 2, el.h / 2 + s * 0.35, el.text || "★", el.color || "#1d2330", s, "middle");
@@ -329,7 +329,7 @@ window.APP_CONFIG = {
       },
     },
     fab: {
-      label: "＋ FAB", w: 56, h: 56, text: "＋", color: "#5b9dff",
+      label: "＋ FAB", w: 56, h: 56, text: "＋", color: "#5b9dff", fade: true,
       place(el, W, H) { el.x = clamp(W - el.w - 16, 0, W - el.w); el.y = clamp(H - el.h - 16, 0, H - el.h); },
       draw(g, el) {
         const rr = Math.min(el.w, el.h) / 2;
