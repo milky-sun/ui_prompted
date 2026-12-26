@@ -166,7 +166,7 @@
 
 ### T-000046 透明な body の直下に文字があると、page 全体が取り込まれない
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 122
 - parent: `T-000035`
@@ -174,6 +174,7 @@
 - body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
 - acceptance: 見出しが取り込まれる。tests で確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: Pages faded in later are imported; judged met
 
 ### T-000047 body の直下に文字があると、並んだリンクが 1 つの文字に潰れる
 
