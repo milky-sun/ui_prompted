@@ -1758,7 +1758,7 @@ function emitMemo(m) {
   const text = xmlSafe(m.text).split(/\r\n|[\n\r\u2028\u2029]/).join("\n    ");
   return `- \`@(${r(m.x)},${r(m.y)}${size})\` ${text || "(empty)"}\n`;
 }
-function parseMemos(txt, id, line, lost) {     // line = number of the first line of txt; lost(n, text) = not taken in
+function parseMemos(txt, id, line, lost, linkLines = []) {     // line = number of the first line of txt; lost(n, text) = not taken in
   const memos = [];
   let on = false, links = false, cur = null, gap = 0;          // in the section; the memo being read; blank lines after it
   const all = txt.split("\n"), fence = /^ {0,3}```/;
@@ -1777,14 +1777,15 @@ function parseMemos(txt, id, line, lost) {     // line = number of the first lin
       if (to < 0 || /```xml/i.test(ln) || /^\s*</.test(first)) throw new Error(`line ${n}: \`\`\` does not belong to an xml block of this page (one block per page, opened with \`\`\`xml and closed with \`\`\`)`);
       skip = to; on = links = false; lost(n, `${ln} (${to - i + 1} lines)`); return;
     }
-    if (/^\s*<[!/a-z]/i.test(ln)) throw new Error(`line ${n}: this is outside the xml block of the page`);
+    if (/^\s*<(?!!--|[a-z][a-z0-9+.-]*:)[!/a-z]/i.test(ln)) throw new Error(`line ${n}: this is outside the xml block of the page`);
     if (/^\s*###/.test(ln)) { on = /Vibe Memos/.test(ln); links = /🔗 Links/u.test(ln); if (!on && !links) lost(n, ln); return; }
     const m = on && ln.match(/^\s*-\s*`?@\((-?\d+),\s*(-?\d+)(?:,\s*(\d+),\s*(\d+))?\)`? ?(.*)$/);
     if (!m) {
       if (on && /^\s*-\s*`?@\(/.test(ln)) throw new Error(`line ${n}: a memo starts with @(x,y) or @(x,y,w,h), whole numbers`);
-      if (!(links && /^\s*- \*\*/.test(ln))) lost(n, ln);
+      if (links && /^\s*- \*\*/.test(ln)) linkLines.push({ n, ln }); else lost(n, ln);
       return;
     }
+    if (![m[1], m[2], m[3] || 0, m[4] || 0].every(v => Number.isSafeInteger(+v))) throw new Error(`line ${n}: a number of this memo is too large`);
     cur = { id: id("m"), x: +m[1], y: +m[2], w: +m[3] || MEMO_W, h: +m[4] || MEMO_H, text: m[5].trim() === "(empty)" ? "" : m[5] };
     memos.push(cur);
   });
@@ -1860,9 +1861,9 @@ function parseMarkdown(md, lost = []) {
   const homeName = homeM ? homeM[1].trim() : null;
 
   const starts = [...md.matchAll(/^##(?=[ \t]|$)/gm)].map(m => m.index);
+  // before the first page: lines that are written anew each time / 第一页之前：每次重新生成的行
+  parseMemos(md.slice(0, starts[0]).replace(/^(# UI Design|> ?(Target:|Entry point|Coordinates are|`(constraint|states|<group))|\[(TARGET|HOME):).*$/gm, ""), id, 1, miss);
   if (!starts.length) throw new Error("No pages (## headings) found");
-  // before the first page: the title and lines with ">" are written anew each time / 第一页之前：标题和 ">" 行每次重新生成
-  parseMemos(md.slice(0, starts[0]).replace(/^(# |#$|>|\[(TARGET|HOME):).*$/gm, ""), id, 1, miss);
 
   starts.forEach((start, i) => {
     const part = md.slice(start + 2, starts[i + 1]), partLine = md.slice(0, start).split("\n").length;
@@ -1881,6 +1882,10 @@ function parseMarkdown(md, lost = []) {
     const end = open && (/\n {0,3}```[^\n]*|(<\/screen>)[ \t]*```[ \t]*(?=\n|$)/.exec(inner) || /```/.exec(inner));
     if (open && !end) throw new Error(`line ${partLine + bodyTxt.slice(0, open.index).split("\n").length}: this block is not closed; add a line with \`\`\` after </screen>`);
     if (open) {
+      const word = open[0].replace(/^ *```(xml|html)?/i, "").trim(), tail = end[0].replace(/^[^`]*```/, "").trim(), tailLine = partLine + bodyTxt.slice(0, open.index + open[0].length + end.index + end[0].length).split("\n").length;
+      if (word) miss(partLine + bodyTxt.slice(0, open.index).split("\n").length, word);
+      if (tail.includes("<")) throw new Error(`line ${tailLine}: text after the closing \`\`\` is outside the xml block`);
+      if (tail) miss(tailLine, tail);
       const xmlLine = partLine + bodyTxt.slice(0, open.index + open[0].length).split("\n").length;
       // <screen name> holds the exact name; the heading wins only if it was edited by hand
       // <screen name> 是准确的页名；只有标题被手工改过时才以标题为准
@@ -1892,7 +1897,13 @@ function parseMarkdown(md, lost = []) {
     // outside the xml block only: a text of an element may look like this heading / 只在 xml 块之外找，元素文字可能与此标题相同
     const blockEnd = open ? open.index + open[0].length + end.index + end[0].length : 0;
     const rest = open ? bodyTxt.slice(0, open.index) + bodyTxt.slice(open.index, blockEnd).replace(/[^\n]+/g, "") + bodyTxt.slice(blockEnd) : bodyTxt;   // the lines keep their numbers / 行号不变
-    page.memos = parseMemos(rest, id, partLine + 1, miss);
+    const linkLines = [];
+    page.memos = parseMemos(rest, id, partLine + 1, miss, linkLines);
+    // "Links" repeats what the elements say; a line for an element without a link was added by hand / "Links" 只是重复元素上的 link；元素没有 link 的行是手工加的
+    linkLines.forEach(({ n, ln }) => {
+      const nm = (/`([^`]*)`/.exec(ln) || [])[1];
+      if (!linkFix.some(f => f.el.name === nm && page.elements.includes(f.el))) miss(n, ln + " (write link=\"…\" on the element)");
+    });
     proj.pages.push(page);
   });
 
@@ -1969,7 +1980,7 @@ function parseScreen(xml, page, id, linkFix, refFix, line, miss) {     // line =
     const text = node.getAttribute("text") || ""; let between = "";
     node.childNodes.forEach(c => {
       if (c.nodeType === 1) fail(c, `<${tag(c)}> is inside <${type}>; elements are not nested: write it after <${type}/>, or put both into a <group>`);
-      if (c.nodeType === 8) miss(lineOf(c), `<!-- ${c.nodeValue.trim()} -->`); else between += c.nodeValue;
+      if (c.nodeType === 8 || c.nodeType === 7) miss(lineOf(c), `<!-- ${c.nodeValue.trim()} -->`); else between += c.nodeValue;
     });
     between = between.trim();
     if (between && text && between !== text) fail(node, `<${type}> has a text attribute and other text between its tags`);
@@ -2040,6 +2051,7 @@ function showNotes(id, title, list) {
   list.forEach(w => { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); });
   head.append(b, close); box.append(head, ul); document.body.appendChild(box);
 }
+let codeError = "";        // why the last Apply failed / 上次 Apply 失败的原因
 function applyCode() {
   try {
     const lost = [], proj = parseMarkdown(codeArea.value, lost), shown = activePage().name;
@@ -2053,6 +2065,7 @@ function applyCode() {
     toast("Applied to design");
     return true;
   } catch (err) {
+    codeError = err.message;
     toast("Parse failed: " + err.message);
     return false;
   }
@@ -2063,7 +2076,7 @@ function applyCode() {
 // 未应用的代码编辑基于当前设计。从代码以外改动设计之前先应用它们，两边都不丢；返回 false = 解析失败，调用方必须停止。
 function settleCode() {
   if (mode !== "code" || !codeDirty || applyCode()) return true;
-  toast("Not done: fix or discard your code edits first");
+  toast("Not done. Fix or discard your code edits first: " + codeError);
   return false;
 }
 
@@ -2191,7 +2204,7 @@ function toast(msg) {
   const t = $("#toast");
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  toastTimer = setTimeout(() => t.classList.remove("show"), Math.max(1800, msg.length * 60));   // long enough to read / 按长度留出阅读时间
 }
 
 // ====================================================================
