@@ -324,13 +324,13 @@
   }
 
   // a URL as the browser reads it: without line breaks and tabs / 与浏览器一致：去掉 URL 里的换行和制表符
-  function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").trim(); }
+  function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, ""); }
 
   // Values typed into a saved page and secrets in addresses must not reach the project or an export.
   // A field that holds a value shows VALUE instead; an address keeps what a design needs: where the link goes.
   // 保存的网页里填写的值、网址里的秘密不得进入项目和导出：有值的栏位只写 VALUE；网址只保留"去哪里"。
   const VALUE = "(value)";
-  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role="textbox" i], [role="searchbox" i]';
+  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role~="textbox" i], [role~="searchbox" i]';
   const HELD = "data-ui-held";             // marks a field that held a value / 标记原本有值的栏位
   function fieldText(node) {
     return ["placeholder", "aria-placeholder", "data-placeholder"].map(n => node.getAttribute(n)).find(Boolean) || (node.hasAttribute(HELD) ? VALUE : "");
@@ -345,26 +345,29 @@
       n.removeAttribute("value");
     });
     doc.querySelectorAll("textarea").forEach(n => { if (n.textContent.trim()) n.setAttribute(HELD, ""); n.textContent = ""; });
-    let kept = 0;
+    let docs = 0;
     doc.querySelectorAll(EDITABLE).forEach(n => {
-      if (!doc.contains(n) || !n.textContent.trim() || n.matches("input, textarea, body, html")) return;
-      if (n.querySelector("h1, h2, h3, h4, h5, h6, " + EMBEDS + ", " + MEDIA)) { kept++; return; }   // a document in an editor / 编辑器里的整篇文档
+      if (!doc.contains(n) || n.matches("input, textarea, select, body, html")) return;
+      const inside = n.querySelector(EMBEDS + ", " + MEDIA);
+      if (!n.textContent.trim() && !inside) return;
+      if (n.querySelector(H_ANY + ", table")) docs++;                // a document in an editor / 编辑器里的整篇文档
       n.textContent = VALUE; n.setAttribute(HELD, "");
     });
-    if (kept) warnings.push(kept + " editable area(s) with a whole document were imported as they are — check the text for private content");
+    if (docs) warnings.push(docs + " editable area(s) held a whole document — only " + VALUE + " was imported for each");
   }
   function safeUrl(v) {
     let s = urlText(v);
     if (/^(file:|[a-z]:[\\/]|\\\\)/i.test(s)) {                     // a local path: the file name only
       const name = s.split(/[?#]/)[0].split(/[\\/]/).pop();
-      return /[^.:]\.[a-z0-9]{1,8}$/i.test(name) ? "file: " + name : "file: (local path)";
+      // a folder can have a dot in its name (often the name of a person) / 文件夹名也可能带点（常是人名）
+      return /[^.:]\.(html?|php|aspx?|jsp|pdf|png|jpe?g|gif|svg|webp|ico|css|m?js|json|txt|md|xml|csv|zip|docx?|xlsx?|pptx?|mp[34]|webm)$/i.test(name) ? "file: " + name : "file: (local path)";
     }
     const other = /^(?!https?:)([a-z][a-z0-9+.-]*):/i.exec(s);       // mailto:, tel:, data:, ...
     if (other) return other[1].toLowerCase() + ":" + VALUE;
     const [head, frag] = s.split("?")[0].split(/#(.*)/s);
-    s = head.replace(/^((?:https?:)?[\\/]{2})[^\\/]*@/i, "$1").replace(/;[^/]*/g, "");   // user:password@, ;jsessionid=
+    s = head.replace(/^(https?:[\\/]*|[\\/]{2})[^\\/]*@/i, "$1").replace(/;[^/]*/g, "");   // user:password@, ;jsessionid=
     if (!s && urlText(v).startsWith("?")) return "?";                 // the same page with other values / 同一页，参数不同
-    return s + (frag && /^[\w\-/.]{1,40}$/.test(frag) || frag === "" ? "#" + frag : "");
+    return s + (frag && /^[\w\-/.]{1,40}$/.test(frag) && !/(?=\w*\d)\w{16}/.test(frag) || frag === "" ? "#" + frag : "");
   }
 
   function noteFor(node) {
