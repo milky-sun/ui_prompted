@@ -499,7 +499,7 @@ window.APP_CONFIG = {
     if (!res.pages.length || !res.pages[0].elements.length) { toast("Nothing visible to import"); return; }
     // unapplied code edits belong to the design without the import: apply them first, so that neither is lost
     // 未应用的代码编辑基于导入前的设计：先应用，两边都不丢；代码有错则不导入
-    if (mode === "code" && codeDirty && !applyCode()) { toast("Not imported: fix or discard your code edits first"); return; }
+    if (!settleCode()) return;
     snapshot();                                  // one snapshot → one ⌘Z removes everything
     const pageMap = {};                          // import-page key → real page（按稳定 key 接线，与显示名解耦）
     res.pages.forEach(pg => {

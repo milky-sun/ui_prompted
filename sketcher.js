@@ -1533,6 +1533,45 @@ function clearAll() {
   render();
   toast("Cleared — ⌘/Ctrl+Z to undo");
 }
+// replaces the project by a project file. A file that cannot be used changes nothing: it is checked first, and
+// if it still cannot be shown, the old project comes back.
+// 用项目文件替换当前项目。文件不可用时什么都不改：先检查，若仍无法显示则恢复原项目。
+function importProject(data) {
+  const obj = v => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!obj(data) || !Array.isArray(data.pages) || !data.pages.length) throw new Error("no pages");
+  data.pages.forEach(p => {
+    if (!obj(p) || !Array.isArray(p.elements) || !p.elements.every(e => obj(e) && typeof e.type === "string" && e.type)) throw new Error("a page without a list of elements");
+    if (p.memos != null && !(Array.isArray(p.memos) && p.memos.every(obj))) throw new Error("memos are not a list");
+  });
+  if (!settleCode()) return;
+  const before = JSON.stringify(project), undos = undoStack.slice(), redos = redoStack.slice();
+  snapshot();
+  try {
+    project = data;
+    repairIds(project);
+    migrate();
+    if (!project.pages.some(p => p.id === project.activePageId)) project.activePageId = (project.pages.find(p => p.isHome) || project.pages[0]).id;
+    clearSel(); render();
+  } catch (err) {
+    undoStack.splice(0, undoStack.length, ...undos); redoStack.push(...redos);
+    project = JSON.parse(before); clearSel(); render();
+    throw err;
+  }
+  toast("Imported — ⌘/Ctrl+Z to undo");
+}
+// a file edited by hand may lack ids or numbers; new ids must not repeat the ones in the file
+// 手工改过的文件可能缺少 id 或数字；新 id 不能与文件里已有的重复
+function repairIds(proj) {
+  const all = proj.pages.flatMap(p => [p, ...p.elements, ...(p.memos || [])]);
+  const top = all.reduce((n, o) => Math.max(n, +(/\d+$/.exec(o.id) || [0])[0]), 0);
+  if (!(proj.seq >= top)) proj.seq = top;
+  const size = (o, w, h) => [["x", 0], ["y", 0], ["w", w], ["h", h]].forEach(([k, d]) => { if (!Number.isFinite(o[k])) o[k] = d; });
+  proj.pages.forEach(p => {
+    if (!p.id) p.id = nextId("p");
+    p.elements.forEach(e => { if (!e.id) e.id = nextId("e"); size(e, 100, 40); });
+    (p.memos || []).forEach(m => { if (!m.id) m.id = nextId("m"); size(m, 180, 70); });
+  });
+}
 $("#fileInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -1540,14 +1579,10 @@ $("#fileInput").addEventListener("change", (e) => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      if (data.format === "ui_prompted-agent") { toast("This is an AI export, not a project file"); return; }
-      if (data.format === "ui_prompted-edits") { toast("Use 🤖 For AI → Apply agent edits"); return; }
-      if (!data.pages || !Array.isArray(data.pages)) throw new Error("invalid");
-      project = data; migrate();
-      if (!project.activePageId) project.activePageId = project.pages[0].id;
-      clearSel(); render();
-      toast("Imported");
-    } catch (err) { toast("Import failed"); }
+      if (data && data.format === "ui_prompted-agent") { toast("This is an AI export, not a project file"); return; }
+      if (data && data.format === "ui_prompted-edits") { toast("Use 🤖 For AI → Apply agent edits"); return; }
+      importProject(data);
+    } catch (err) { console.warn("Import failed", err); toast("Import failed — nothing was changed"); }
   };
   reader.readAsText(file);
   e.target.value = "";
@@ -1817,6 +1852,15 @@ function applyCode() {
     toast("Parse failed: " + err.message);
     return false;
   }
+}
+
+// Unapplied code edits belong to the design as it is now. Anything that changes the design from outside the code
+// applies them first, so that neither is lost; false = they cannot be parsed, and the caller must stop.
+// 未应用的代码编辑基于当前设计。从代码以外改动设计之前先应用它们，两边都不丢；返回 false = 解析失败，调用方必须停止。
+function settleCode() {
+  if (mode !== "code" || !codeDirty || applyCode()) return true;
+  toast("Not done: fix or discard your code edits first");
+  return false;
 }
 
 codeArea.addEventListener("input", () => { codeDirty = true; codeDiscarded = null; updateHighlight(); });
