@@ -60,7 +60,7 @@
 
 ### T-000027 Import HTML で、CSS の一部が元のページと違う効き方をする
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 102
 - origin: `review`
@@ -68,6 +68,7 @@
 - acceptance: (1)〜(3) は、元のページと同じ効き方になるか警告が出る。(4) は、白い底のまま描かれる。tests/import.js のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
 - note 2026-12-26: 見直し 2 回目の追加: 底色の無い <hr> が白い線（#ffffff）になり、#fafafa の画面でほぼ見えない。<select> は選択中の項目でなく先頭が入る
+- result 2026-12-26: commit 45a7bf1。link と @import の media・layer・supports を保ち、<style> の中の @import も使い、web 上や見つからない stylesheet は警告に出す。白い底の footer・video は #fefefe にして白く描く。hr は枠の色、select は選ばれた項目になる。別の agent の判定は 4 項目とも満たす（ブラウザの表示の色と比べ、壊すと赤）。端の書き方の残りは次の task に起票。node tests/run.mjs は失敗 0
 
 ### T-000030 捨てたコードの編集が、JSON の Import や Redo の後も ⌘Z で戻り、Apply すると今の設計を置き換える
 
@@ -112,5 +113,16 @@
 - acceptance: user の答えで決めた扱いのとおりに、入力欄の値とリンク先が、project・Markdown・ui.json・PNG に残るか残らないかをテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
 - progress 2026-12-26: 入力欄の値とリンク先の扱い（A 落とす・B 伏せる・C 警告）の答えを待つ
+
+### T-000034 Import HTML で、まれな書き方の CSS が警告なしで効かない。白い footer の文字が薄い
+
+- status: `open`
+- blockedBy: `—`
+- order: 80
+- origin: `review`
+- body: T-000027 の判定役が、ブラウザの表示と比べて見つけた。警告なしで結果が違うもの: (a) @import の途中のコメント、(b) supports の括弧が 2 段以上、(c) <style> の @import で読む file の中に </style> の文字がある、(d) <link rel=preload as=style onload=...> で後から効く stylesheet、(e) 規則の後や @media の中の、ブラウザが無視する @import を取り込む、(f) 読み込む file の閉じていない { やコメントが、読み込み元の規則まで飲む、(g) css/a.css の @import b.css で、root に同じ名前があるとそちらを使う、(h) href が //cdn... の link が、同じ名前の選んだ file に置き換わる。ほかに、CSS の文字列の中の @import で誤った警告が出る。白い footer の文字は薄い灰色（#c4c9d2）のままで読みにくい。色の無い video は、白い箱の中でも濃い色になる
+- acceptance: (a)〜(h) は、ブラウザと同じ結果になるか警告が出る。白い footer の文字が読める濃さで描かれる。tests/import.js で確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: html_import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
