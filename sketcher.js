@@ -887,7 +887,8 @@ function renderProps() {
   ["W","H","X","Y"].forEach(k => {
     $("#p" + k).onchange = (e) => {
       const v = parseFloat(e.target.value);
-      if (!isNaN(v)) { obj[k.toLowerCase()] = v; renderCanvas(); save(); }
+      if (Number.isFinite(v)) { obj[k.toLowerCase()] = v; renderCanvas(); save(); }
+      else e.target.value = obj[k.toLowerCase()];      // not a number: keep and show the old one / 不是数字：保留并显示原值
     };
   });
   $("#pDelete").onclick = deleteSelected;
