@@ -35,7 +35,7 @@
 
 ### T-000025 JSON の Import が失敗しても元の project が上書きされ、成功しても元に戻せない
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 1
 - origin: `review`
