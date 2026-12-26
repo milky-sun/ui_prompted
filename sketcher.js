@@ -166,7 +166,7 @@ function saveNow() {
   const changed = designKey() !== savedDesign;
   try {
     const now = localStorage.getItem(STORE_KEY), json = JSON.stringify(project);
-    if (now !== null && now !== storedRaw && now !== json) { showOtherTab(); return !changed; }
+    if (now !== null && now !== storedRaw && isOtherDesign(now)) { showOtherTab(); return !changed; }
     if (now !== null || changed) {         // not: an untouched sketch, or one that was deleted from the storage / 未动过的草图，或已从存储中删除的，不写
       if (now !== json) localStorage.setItem(STORE_KEY, json);
       storedRaw = json; savedDesign = designKey();
@@ -182,6 +182,10 @@ function load() {
     if (raw) { project = JSON.parse(raw); return true; }
   } catch (e) { console.warn("load failed", e); }
   return false;
+}
+// false for a version that differs only in the page that is open / 仅打开的页面不同时返回 false
+function isOtherDesign(raw) {
+  try { const p = JSON.parse(raw), d = JSON.stringify([p.target, p.pages]); return d !== savedDesign && d !== designKey(); } catch (e) { return true; }
 }
 function hideOtherTab() { const box = $("#otherTab"); if (box) box.remove(); }
 function showOtherTab() {
@@ -210,8 +214,16 @@ function keepThisTab() {
   if (saveNow()) toast("Kept — ⌘/Ctrl+Z shows the version of the other tab");
 }
 window.addEventListener("storage", (e) => {
-  if (e.key === STORE_KEY && e.newValue !== null && e.newValue !== storedRaw && e.newValue !== JSON.stringify(project)) showOtherTab();
+  if (e.key === STORE_KEY && e.newValue !== null && e.newValue !== storedRaw && isOtherDesign(e.newValue)) showOtherTab();
 });
+// read the saved sketch, or start an empty one / 读取已保存的草图，或新建
+function boot() {
+  if (!load()) freshProject();
+  if (!project.pages || !project.pages.length) freshProject();
+  repairIds(project);           // a file taken in by an older version / 旧版本导入的文件
+  migrate();
+  if (storedRaw !== null || !(STORE_KEY_LEGACY && localStorage.getItem(STORE_KEY_LEGACY))) savedDesign = designKey();   // else: old key, to be saved under the new one / 旧键的数据需写入新键
+}
 // ---- UI preferences (separate from the project) / 界面偏好（与项目分开） ----
 function savePrefs() {
   try {
@@ -2211,11 +2223,7 @@ function toast(msg) {
 // Boot / 启动
 // ====================================================================
 buildCanvasPresets();
-if (!load()) freshProject();
-if (!project.pages || !project.pages.length) freshProject();
-repairIds(project);           // a file taken in by an older version / 旧版本导入的文件
-migrate();
-if (storedRaw !== null || !(STORE_KEY_LEGACY && localStorage.getItem(STORE_KEY_LEGACY))) savedDesign = designKey();   // else: old key, to be saved under the new one / 旧键的数据需写入新键
+boot();
 loadPrefs();
 // apply restored UI prefs / 应用恢复的界面偏好
 $("#snapBtn").classList.toggle("active", snapGrid);
