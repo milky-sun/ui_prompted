@@ -71,7 +71,7 @@
 
 ### T-000038 同じ id が 2 つある JSON、id が数値の JSON を取り込むと、削除で両方消え、選べない要素ができる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 30
 - parent: `T-000035`
@@ -79,10 +79,11 @@
 - body: repairIds は空の id だけを補う。手で要素やページを写した JSON で起きる。⌘Z で戻せる
 - acceptance: 重複した id と数値の id が取り込みで直り、リンクと組が保たれる。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: Doubled and numeric ids are repaired with links and groups kept; judged met
 
 ### T-000039 改行を含む文が、ダブルクリックして離れるだけで変わる。コピーした要素のリンクが、Apply の後の貼り付けで切れる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 40
 - parent: `T-000035`
@@ -90,10 +91,11 @@
 - body: (1) editTextInline の commit が、変更が無くても 1 行の入力欄の値で上書きし、改行が消える。undo にも積まれない。(2) applyCode が id を全部振り直すので、先にコピーした要素の linkTo が無い id を指す（link="?"）
 - acceptance: (1) 触らずに離れると変わらない。(2) 貼り付けた要素のリンクが元のページを指すか、外れたと分かる。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: Text editors keep line breaks and change nothing when left; pasted links follow the page name; judged met
 
 ### T-000040 未適用のコードの編集があるとき、JSON の Export がそれを含まず、成功と表示する
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 50
 - parent: `T-000035`
@@ -101,6 +103,7 @@
 - body: exportJSON は project をそのまま書く。For AI は同じ状態を拒む。未適用の編集があるままタブを閉じても、確認が出ない
 - acceptance: Export が、編集を含むか、含まないことを知らせて止める。タブを閉じるときの扱いを決めて design.md に書く。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: Export includes code edits or stops; closing asks while there are any; judged met
 
 ### T-000041 画面では変わらない色と透明度が、Markdown と ui.json に書かれる
 
