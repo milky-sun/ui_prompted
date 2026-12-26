@@ -114,7 +114,7 @@
 
 ### T-000042 Import HTML で、oklch() の色・UTF-8 以外の文字・body 直下の文字が失われる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 70
 - parent: `T-000035`
