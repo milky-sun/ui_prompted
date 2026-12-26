@@ -14,7 +14,7 @@
 
 ### T-000033 Import HTML が、入力欄に入っている値とリンク先をそのまま取り込む
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 10
 - origin: `user`
@@ -23,6 +23,7 @@
 - SoT: html_import.js
 - progress 2026-12-26: 入力欄の値とリンク先の扱い（A 落とす・B 伏せる・C 警告）の答えを待つ
 - progress 2026-12-26: user の裁定 2026-12-26: B（伏せる）。値が入っていた欄には決まった文字 (value) を入れ、元の値は残さない。リンク先は ? より後ろを消し、file:/// は file 名だけにする
+- result 2026-12-26: Typed values, editable text and addresses are masked on import; tested on project, storage, Markdown, ui.json, SVG and warnings; third judgement: met
 
 ### T-000034 Import HTML で、まれな書き方の CSS が警告なしで効かない。白い footer の文字が薄い
 
