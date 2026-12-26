@@ -69,7 +69,7 @@
 
 ### T-000038 同じ id が 2 つある JSON、id が数値の JSON を取り込むと、削除で両方消え、選べない要素ができる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 30
 - parent: `T-000035`
