@@ -800,11 +800,12 @@
       // 标题和段落即使含图标/图片也保持为一段文字
       const wholeText = (HEADINGS.has(tag) || tag === "P") && !node.querySelector(EMBEDS) && !!textOf(node, 120);
       // the body is the page, not a sentence: its links, controls and lines stay apart / body 是整页，不是一句话：链接、控件和各行保持分开
-      const apart = depth < 0 && [...node.children].some(n => !SKIP_TAGS.has(n.tagName)) && (!!node.querySelector("a[href], " + EMBEDS + ", " + MEDIA) || (!!node.querySelector("br") && textOf(node, Infinity).length > 120) ||
+      const apart = depth < 0 && [...node.children].some(n => n.tagName === "BR" || !SKIP_TAGS.has(n.tagName)) && (!!node.querySelector("a[href], " + EMBEDS + ", " + MEDIA) || (!!node.querySelector("br") && textOf(node, Infinity).length > 120) ||
         /flex|grid/.test(cs.display) || (!!textOf(node, 9) && [...node.querySelectorAll("*")].some(n => {
           if (SKIP_TAGS.has(n.tagName)) return false;
           const c = win.getComputedStyle(n);              // a part with a place of its own / 有自己位置的部分
-          return !/^(inline|contents|none)$/.test(c.display) || /^(absolute|fixed)$/.test(c.position);
+          return !/^(inline|contents|none)$/.test(c.display) || /^(absolute|fixed)$/.test(c.position) ||
+            (isBoxy(c) && ![...node.childNodes].some(x => x.nodeType === 3 && HAS_TEXT.test(x.data)));       // boxes with only signs between them / 之间只有符号的方框
         })));
       if (wholeText || (!apart && isTextLeaf(node))) {
         const { fg, t } = seenText(node, cs, n => textOf(n, Infinity)), text = clip(t);
