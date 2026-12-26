@@ -78,7 +78,7 @@
 
 ### T-000031 テストの実行が、ページが固まると終わらず、途中で止めると一時 folder が残る
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 60
 - origin: `review`
