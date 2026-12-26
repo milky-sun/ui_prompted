@@ -91,7 +91,7 @@
     return cond ? `@media ${cond} {\n${css}\n}` : css;
   }
   function lostCss(what, ref, warnings) {
-    warnings.push(/^(https?:)?\/\//i.test(ref) ? `${what} from the web was not loaded: ${cutText(ref, 100)}` : `Missing ${what}: ${cutText(ref, 100)}`);
+    warnings.push(/^(https?:)?\/\//i.test(ref) ? `${what} from the web was not loaded: ${cutText(safeUrl(ref), 100)}` : `Missing ${what}: ${cutText(safeUrl(ref), 100)}`);
   }
   // styles loaded without blocking: <link media="print" onload="this.media='all'"> / 常见的异步加载写法，实际对屏幕生效
   function mediaOf(link) {
@@ -110,6 +110,7 @@
     // 除 <script> 外的活性内容也一并拔除：内联事件、javascript: URL、插件标签。
     // 测量 iframe 有沙箱，但兜底路径会摘掉沙箱，所以标记本身必须无害。
     doc.querySelectorAll("object, embed, applet").forEach(n => n.remove());
+    dropValues(doc, warnings);
     const sheets = [...doc.querySelectorAll('link[rel~="stylesheet" i]')].map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
     const URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href", "data"];
     for (const el of doc.querySelectorAll("*")) {
@@ -325,6 +326,47 @@
   // a URL as the browser reads it: without line breaks and tabs / 与浏览器一致：去掉 URL 里的换行和制表符
   function urlText(v) { return String(v || "").replace(/[\t\n\r]/g, "").trim(); }
 
+  // Values typed into a saved page and secrets in addresses must not reach the project or an export.
+  // A field that holds a value shows VALUE instead; an address keeps what a design needs: where the link goes.
+  // 保存的网页里填写的值、网址里的秘密不得进入项目和导出：有值的栏位只写 VALUE；网址只保留"去哪里"。
+  const VALUE = "(value)";
+  const EDITABLE = '[contenteditable]:not([contenteditable="false" i]), [role="textbox" i], [role="searchbox" i]';
+  const HELD = "data-ui-held";             // marks a field that held a value / 标记原本有值的栏位
+  function fieldText(node) {
+    return ["placeholder", "aria-placeholder", "data-placeholder"].map(n => node.getAttribute(n)).find(Boolean) || (node.hasAttribute(HELD) ? VALUE : "");
+  }
+  // done before measuring, so that no later rule can pick a value up / 在测量之前去掉，之后的任何规则都取不到
+  function dropValues(doc, warnings) {
+    doc.querySelectorAll("[" + HELD + "]").forEach(n => n.removeAttribute(HELD));
+    doc.querySelectorAll("input").forEach(n => {
+      const t = (n.getAttribute("type") || "text").trim().toLowerCase();
+      if (/^(button|submit|reset)$/.test(t)) return;                 // there the value is the label / 按钮的 value 是标签
+      if ((n.getAttribute("value") || "").trim() && t !== "password") n.setAttribute(HELD, "");
+      n.removeAttribute("value");
+    });
+    doc.querySelectorAll("textarea").forEach(n => { if (n.textContent.trim()) n.setAttribute(HELD, ""); n.textContent = ""; });
+    let kept = 0;
+    doc.querySelectorAll(EDITABLE).forEach(n => {
+      if (!doc.contains(n) || !n.textContent.trim() || n.matches("input, textarea, body, html")) return;
+      if (n.querySelector("h1, h2, h3, h4, h5, h6, " + EMBEDS + ", " + MEDIA)) { kept++; return; }   // a document in an editor / 编辑器里的整篇文档
+      n.textContent = VALUE; n.setAttribute(HELD, "");
+    });
+    if (kept) warnings.push(kept + " editable area(s) with a whole document were imported as they are — check the text for private content");
+  }
+  function safeUrl(v) {
+    let s = urlText(v);
+    if (/^(file:|[a-z]:[\\/]|\\\\)/i.test(s)) {                     // a local path: the file name only
+      const name = s.split(/[?#]/)[0].split(/[\\/]/).pop();
+      return /[^.:]\.[a-z0-9]{1,8}$/i.test(name) ? "file: " + name : "file: (local path)";
+    }
+    const other = /^(?!https?:)([a-z][a-z0-9+.-]*):/i.exec(s);       // mailto:, tel:, data:, ...
+    if (other) return other[1].toLowerCase() + ":" + VALUE;
+    const [head, frag] = s.split("?")[0].split(/#(.*)/s);
+    s = head.replace(/^((?:https?:)?[\\/]{2})[^\\/]*@/i, "$1").replace(/;[^/]*/g, "");   // user:password@, ;jsessionid=
+    if (!s && urlText(v).startsWith("?")) return "?";                 // the same page with other values / 同一页，参数不同
+    return s + (frag && /^[\w\-/.]{1,40}$/.test(frag) || frag === "" ? "#" + frag : "");
+  }
+
   function noteFor(node) {
     let s = node.tagName.toLowerCase();
     const cls = (node.getAttribute("class") || "").trim().split(/\s+/)[0];
@@ -501,7 +543,7 @@
       if (tag === "IFRAME") {
         const el = makeEl("rect", node, cs, r, groupKey);
         el.linkToPage = "__IFRAME__" + (iframes.length + 1);   // placeholder, renamed by importHtmlFiles
-        el.note = cutText("iframe: " + (urlText(node.getAttribute("data-ui-src")) || "inline srcdoc"), 80);
+        el.note = cutText("iframe: " + (safeUrl(node.getAttribute("data-ui-src")) || "inline srcdoc"), 80);
         // push() checked here (unlike the leaf branches) because the iframes[]
         // side effect must stay in sync with the emitted placeholder
         // 这里特意检查 push() 的返回值：iframes[] 必须与占位框一一对应
@@ -526,13 +568,14 @@
         if (it === "checkbox") { push(makeEl("checkbox", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "radio") { push(makeEl("radio", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "range") { push(makeEl("divider", node, cs, r, groupKey, { note: "input.range", color: "#d0d0d0" })); continue; }
-        // a password is never taken over: it would stay in the saved project and in every export
-        // 不带入密码：否则会留在保存的项目和所有导出里
-        const value = it === "password" ? "" : node.value;
-        push(makeEl("input", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || value || "" }));
+        push(makeEl("input", node, cs, r, groupKey, { text: fieldText(node) }));
         continue;
       }
-      if (tag === "TEXTAREA") { push(makeEl("textarea", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || "" })); continue; }
+      if (tag === "TEXTAREA") { push(makeEl("textarea", node, cs, r, groupKey, { text: fieldText(node) })); continue; }
+      if (node.matches(EDITABLE) && (node.hasAttribute(HELD) || !textOf(node, 9))) {       // a field made of other elements / 用其他元素做成的输入栏
+        push(makeEl(r.h > 60 ? "textarea" : "input", node, cs, r, groupKey, { text: fieldText(node) }));
+        continue;
+      }
       if (tag === "SELECT") {
         const selOpt = (node.selectedOptions || [])[0] || node.querySelector("option");
         push(makeEl("select", node, cs, r, groupKey, { text: selOpt ? textOf(selOpt, 30) : "Option" }));
@@ -614,7 +657,7 @@
         el.color = fgColorOf(cs);                  // foreground color for text-likes / 文本类用前景色
         el.opacity = 1;
         if (HEADINGS.has(tag)) el.note = tag.toLowerCase();
-        if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + urlText(node.getAttribute("href")), 80);
+        if (tag === "A" && node.getAttribute("href")) el.note = cutText(noteFor(node) + " → " + safeUrl(node.getAttribute("href")), 80);
         push(el);
         pushLines(node, cs, r, groupKey);
         continue;
@@ -709,7 +752,7 @@
         } else if (info.src) {
           const f = resolveRef(info.src, fileMap);
           if (f) subHtml = (await prepareHtmlFile(f, fileMap, warnings)).html;
-          else warnings.push("iframe content not in the selected files: " + info.src);
+          else warnings.push("iframe content not in the selected files: " + safeUrl(info.src));
         }
         if (subHtml != null) {
           const subRes = await renderAndMeasure(subHtml, { canvasW: info.w, maxElements: opts.maxElements });

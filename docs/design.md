@@ -72,7 +72,7 @@ The only place for design decisions and the data model. **Read it before changin
 ## 导入网页 / Import HTML
 
 - **Import HTML（webpage 页）**: `html_import.js` 把现有网站**拍平**成草图元素（与 flattenInclude 同思想：一次性转换、转完即普通元素）。
-  - **永远去脚本**（动态部分只取静态标记）；**图片只留框**（去掉 src，保留尺寸属性）；CSS 内联进文档用于布局测量（含 `@import`）；密码框的 `value` 不带入。测量文档带 CSP，除 `data:` 外不加载任何资源（不访问网络）。
+  - **永远去脚本**（动态部分只取静态标记）；**图片只留框**（去掉 src，保留尺寸属性）；CSS 内联进文档用于布局测量（含 `@import`）；密码框的 `value` 不带入，其他栏位有值时只写 `(value)`。测量文档带 CSP，除 `data:` 外不加载任何资源（不访问网络）。
   - 测量：隐藏 iframe（`sandbox="allow-same-origin"`，宽=目标画布宽 → 座标 1:1）+ **同步 `document.write`**。
     **教训**：重复 srcdoc 导航的 onload 在 headless/后台不可靠；rAF 也可能不触发 → `nextFrame()` 带 setTimeout 兜底（`getBoundingClientRect` 本身强制同步回流，安全）。
   - 映射：广度优先（截断保浅层），上限 300 元素、深度 40（超出会进警告）；表单控件/媒体/hr/table 为叶；nav/fixed-top→`navbar`、footer→`footer`（在文本叶规则**之前**判，否则纯内联链接的 nav 会被当成一行文本）；有底色/边框的文本叶 → rect+text（保框，深底时文字另作元素）；区块级容器发 groupKey（宿主重映射成真 groupId）。
@@ -95,6 +95,8 @@ The only place for design decisions and the data model. **Read it before changin
 | 多个页面 | 长段落画成一行超大字；超过 12 层的内容无声消失 | `fitLabel()` 在框内换行（仅 webpage 页的 heading/text/link）；深度上限 40，超出进警告 |
 
   已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；超过 120 字的文字会截断；底图与渐变不导入。
+- **填写的值与网址 / Typed values and addresses**（user 2026-12-26）: 栏位有值时写 `(value)`（有 placeholder 时写 placeholder；`contenteditable`、`role=textbox` 同样）。网址经 `safeUrl()`：去掉 `?` 之后、像 `#access_token=…` 的片段、`user:password@`；`file:` 只留文件名；`mailto:` 等只留协议。警告面板也用它。新增任何写出网址或栏位值的地方都要经过`dropValues()` / `safeUrl()`。
+  A field with a value says `(value)`, never the value. Every address goes through `safeUrl()`, also in warnings.
 - **CSS 的生效条件**: `<link>` 与 `@import` 的 media、layer、supports 条件都保留（`inlineCss()`），`<style>` 里的 `@import` 同样处理；网络上的或缺失的样式表给出警告。CSS takes effect as in the page; what cannot be used is reported.
 - **白底的 footer / video**: 这两种类型的 `#ffffff` 表示"未选颜色"（画成深色默认），导入真正的白底时写 `#fefefe`。A white footer or video is imported as `#fefefe`, because `#ffffff` means "no color chosen" there.
 
