@@ -152,7 +152,7 @@
 
 ### T-000045 Undo の後に貼り付けると、リンクが別の page を指すか消える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 121
 - parent: `T-000035`
@@ -163,7 +163,7 @@
 
 ### T-000046 透明な body の直下に文字があると、page 全体が取り込まれない
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 122
 - parent: `T-000035`
@@ -174,7 +174,7 @@
 
 ### T-000047 body の直下に文字があると、並んだリンクが 1 つの文字に潰れる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 123
 - parent: `T-000035`
@@ -185,7 +185,7 @@
 
 ### T-000048 親の文字色が透明だと、見えている子の文字が消える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 124
 - parent: `T-000035`
@@ -196,7 +196,7 @@
 
 ### T-000049 contenteditable=inherit の本文が (value) に置き換わる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 125
 - parent: `T-000035`
