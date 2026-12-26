@@ -9,23 +9,20 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { testMcp } from "./mcp.mjs";
+import { servers, testMcp } from "./mcp.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, "..");
 const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && fs.existsSync(p));
 if (!CHROME) { console.error("No browser found; set CHROME"); process.exit(2); }
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "ui_prompted-test-"));
 
 // local server that lists what was requested from it: /log returns the list / 记录收到的请求，用于确认导入时不访问网络
 const hits = [], net = http.createServer((q, a) => { a.setHeader("Access-Control-Allow-Origin", "*"); if (q.url === "/log") a.end(JSON.stringify(hits)); else { hits.push(q.url); a.end(); } });
-await new Promise(r => net.listen(0, "127.0.0.1", r));
-
 // Nothing waits longer than the limit (a page can hang), and the temporary folder goes also when the run is stopped.
 // 任何等待都不超过时限（页面可能卡死）；中途停止时也会删除临时文件夹。
 const LIMIT = (+process.env.TEST_LIMIT || 50) * 1000, browsers = new Set();
 const limit = new Promise((_, rej) => setTimeout(() => rej(new Error(`not finished after ${LIMIT / 1000} s`)), LIMIT).unref());
 limit.catch(() => {});
 async function cleanUp() {
-  const open = [...browsers]; open.forEach(b => b.c.kill("SIGKILL"));
+  const open = [...browsers]; open.forEach(b => b.c.kill("SIGKILL")); servers.forEach(c => c.kill("SIGKILL"));
   await Promise.race([Promise.all(open.map(b => b.closed)), new Promise(r => setTimeout(r, 3000))]);
   net.close(); net.closeAllConnections();
   fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -36,6 +33,10 @@ for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) 
   stopping = true;
   try { await cleanUp(); } finally { process.exit(code); }
 });
+
+// only now, with the handlers in place / 必须在信号处理登记之后再创建
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "ui_prompted-test-"));
+await new Promise(r => net.listen(0, "127.0.0.1", r));
 
 async function inBrowser(page, script) {
   new vm.Script(fs.readFileSync(path.join(HERE, script + ".js"), "utf8"), { filename: script + ".js" });   // fail fast on a syntax error

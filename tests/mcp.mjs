@@ -3,9 +3,12 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+// running servers; the runner stops the ones that hang / 正在运行的 server，卡死时由 run.mjs 停止
+export const servers = new Set();
+const start = (args, opt) => { const c = spawn(process.execPath, args, opt); servers.add(c); c.on("exit", () => servers.delete(c)); return c; };
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SERVER = path.join(ROOT, "mcp_server.mjs");
 async function run(args, msgs) {
-  const c = spawn(process.execPath, [SERVER, ...args], { stdio: ["pipe", "pipe", "inherit"] });
+  const c = start([SERVER, ...args], { stdio: ["pipe", "pipe", "inherit"] });
   let o = ""; c.stdout.on("data", d => o += d);
   msgs.forEach(m => c.stdin.write((typeof m === "string" ? m : JSON.stringify({ jsonrpc: "2.0", ...m })) + "\n")); c.stdin.end();
   await new Promise(r => c.on("close", r));
@@ -44,7 +47,7 @@ export async function testMcp(zip, tmp) {
   // changes: revision remembered by a running server, and found again in the downloads folder
   const next = JSON.parse(orig); next.pages[0].elements.find(x => x.name === "login-button").text = "Go"; fs.writeFileSync(uiFile, JSON.stringify(next));
   r = await run([pkg], [call(1, "get_changes", { since: rev })]); ok("unknown revision explained", isErr(r[0], /get_tree/), r);
-  const c = spawn(process.execPath, [SERVER, pkg]); let buf = ""; const wait = () => new Promise(res => c.stdout.on("data", function f(d) { buf += d; if (buf.endsWith("\n")) { c.stdout.off("data", f); const m = JSON.parse(buf); buf = ""; res(m); } }));
+  const c = start([SERVER, pkg]); let buf = ""; const wait = () => new Promise(res => c.stdout.on("data", function f(d) { buf += d; if (buf.endsWith("\n")) { c.stdout.off("data", f); const m = JSON.parse(buf); buf = ""; res(m); } }));
   let w = wait(); c.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...call(1, "get_tree", {}) }) + "\n"); const rev2 = text(await w).revision; fs.writeFileSync(uiFile, orig);
   w = wait(); c.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...call(2, "get_changes", { since: rev2 }) }) + "\n"); const d = text(await w); c.stdin.end();
   ok("get_changes returns only the change", d.to === rev && d.changedPages.length === 1 && d.changedPages[0].changed.length === 1 && d.changedPages[0].changed[0].changes.text.to === "Log in", d);
