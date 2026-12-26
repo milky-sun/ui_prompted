@@ -47,7 +47,7 @@
 
 ### T-000036 2 つのタブで開くと、何も変えていない古いタブを閉じたときに、新しい保存が上書きされる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 10
 - parent: `T-000035`
