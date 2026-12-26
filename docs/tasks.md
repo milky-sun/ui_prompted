@@ -81,7 +81,7 @@
 
 ### T-000039 改行を含む文が、ダブルクリックして離れるだけで変わる。コピーした要素のリンクが、Apply の後の貼り付けで切れる
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 40
 - parent: `T-000035`
@@ -92,7 +92,7 @@
 
 ### T-000040 未適用のコードの編集があるとき、JSON の Export がそれを含まず、成功と表示する
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 50
 - parent: `T-000035`
