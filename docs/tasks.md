@@ -190,7 +190,7 @@
 
 ### T-000048 親の文字色が透明だと、見えている子の文字が消える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 124
 - parent: `T-000035`
@@ -198,6 +198,7 @@
 - body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
 - acceptance: 見える部分の文字と色が残る。tests で確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: The seen parts of transparent text stay, read as shown; judged met
 
 ### T-000049 contenteditable=inherit の本文が (value) に置き換わる
 
