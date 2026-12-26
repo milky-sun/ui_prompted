@@ -82,6 +82,30 @@ try{
    codeDiscarded=null; freshProject(); migrate(); undoStack.length=redoStack.length=0; setMode("visual"); addElement("button",50,50); undo(); setMode("code"); type(codeArea.value+" Old edit"); viewBtn("visual").click(); menu()[1].click(); redo(); undo(); ok("discarded code: undo after a redo undoes the redo",kept()&&texts()==="",[mode,texts()]); redo(); ok("discarded code: and redo works again",kept()&&texts()==="Button",texts());
    start(); setSel("el",[activePage().elements[0].id]); render(); const f=document.querySelector("#pText"); f.dispatchEvent(new Event("focusin",{bubbles:true})); f.value="Panel"; f.dispatchEvent(new Event("input",{bubbles:true})); f.dispatchEvent(new Event("change",{bubbles:true})); const panel=texts(); undo(); ok("discarded code: undo after an edit in the panel undoes that edit",panel==="Panel"&&kept()&&texts()==="Button",[mode,panel,texts()]);
    start(); setMode("preview"); addElement("text",5,5); key(); ok("discarded code: not in the preview either after a change",mode==="preview",mode); setMode("visual"); codeDiscarded=null;}
+  // unapplied code edits and a change of the design from outside the code: both are kept, also after Apply
+  {const T="settle: ", bad="## x\n```xml\n<screen><a></screen>\n```", said=()=>document.querySelector("#toast").textContent, pages=()=>project.pages.map(p=>p.name).join(), texts=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
+   const start=()=>{codeDiscarded=null; closePopmenu(); codeDirty=false; freshProject(); migrate(); setMode("visual"); undoStack.length=redoStack.length=0; addElement("button",50,50); const h=activePage(), p=createPage("Second"); project.activePageId=p.id; addElement("text",9,9); migrate(); render(); setMode("code");}, edit=()=>type(codeArea.value.replace('text="Button"','text="Edited"'));
+   const row=n=>[...document.querySelectorAll("#pageList .page-item")][n].querySelector(".pgmenu").click(), pick=l=>menu().find(b=>b.textContent.includes(l)).click(), size=(q,v)=>{const i=$(q); i.value=v; i.dispatchEvent(new Event("change",{bubbles:true}));};
+   const ops={
+    "new page":[()=>click('[data-act="newpage"]'),()=>project.pages.length===3],
+    "template":[()=>{click('[data-act="template"]'); menu()[0].click();},()=>project.pages.length===3],
+    "delete page":[()=>{row(1); pick("Delete");},()=>pages()==="Home"],
+    "duplicate page":[()=>{row(1); pick("Duplicate");},()=>project.pages.length===3&&/^Home,Second,Second \(/.test(pages())],
+    "set as home":[()=>{row(1); pick("Set as Home");},()=>project.pages.find(p=>p.isHome).name==="Second"],
+    "rename page":[()=>{row(1); pick("Rename"); const i=document.querySelector("#pageList input"); if(i){i.value="Third"; i.onkeydown(new KeyboardEvent("keydown",{key:"Enter"}));}},()=>pages()==="Home,Third"],
+    "canvas width":[()=>size("#canvasW","555"),()=>project.pages[1].canvasW===555&&project.pages[0].canvasW!==555],
+    "canvas height":[()=>size("#canvasH","666"),()=>project.pages[1].canvasH===666&&project.pages[0].canvasH!==666],
+    "canvas preset":[()=>size("#canvasPreset","1"),()=>project.pages[1].canvasW===CANVAS_PRESETS[1].w&&project.pages[1].canvasH===CANVAS_PRESETS[1].h],
+    "agent edits":[()=>applyAgentEdits({format:AgentDiff.EDITS_FORMAT,version:AgentDiff.EDITS_VERSION,edits:[{page:"Second",name:"text-1",set:{intent:"by agent"},was:{intent:""}}]}),()=>project.pages[1].elements[0].note==="by agent"],
+   };
+   for(const [k,[run,done]] of Object.entries(ops)){
+    start(); edit(); run(); const at=[mode,codeDirty,pages(),texts()], both=()=>done()&&texts().startsWith("Edited"); ok(T+k+" keeps the code edits",mode==="code"&&!codeDirty&&both()&&codeArea.value.includes('text="Edited"'),at);
+    $("#cApply").click(); ok(T+k+", then Apply",both(),[pages(),texts()]);
+    start(); const before=JSON.stringify(project.pages); type(bad); run(); ok(T+k+" stops when the code is broken",JSON.stringify(project.pages)===before&&codeDirty&&codeArea.value===bad&&/code edits/.test(said()),[said(),pages()]);}
+   start(); edit(); click('[data-act="clear"]'); menu()[0].click(); ok(T+"clear",project.pages.length===1&&!texts()&&!codeDirty,texts()); $("#cApply").click(); ok(T+"clear, then Apply",!texts(),texts()); undo(); undo(); ok(T+"clear is undone back to the code edits",texts().startsWith("Edited"),texts());
+   start(); const all=JSON.stringify(project.pages); type(bad); click('[data-act="clear"]'); menu()[0].click(); ok(T+"clear stops when the code is broken",JSON.stringify(project.pages)===all&&codeDirty);
+   start(); type(codeArea.value.replace(/Second/g,"Other")); row(1); pick("Delete"); ok(T+"a page renamed in the code is not deleted by its old name",pages()==="Home,Other"&&/choose again/.test(said()),[pages(),said()]);
+   start(); $("#cApply").click(); ok("Apply stays on the open page",activePage().name==="Second",activePage().name); codeDirty=false; setMode("visual");}
   ok("no dialog was opened",dialogs===0,dialogs);}
  // JSON import: a file that cannot be used changes nothing; one that can is undone by undo and survives Apply
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, said=()=>document.querySelector("#toast").textContent;

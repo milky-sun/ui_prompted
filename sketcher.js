@@ -375,9 +375,10 @@ function makeSpan(cls, text) { const s = document.createElement("span"); s.class
 
 function openPageMenu(p, x, y) {
   openPopmenu(x, y, [
-    { label: "✎ Rename", action: () => { renamingPageId = p.id; render(); } },
+    { label: "✎ Rename", action: () => { if (!(p = settledPage(p))) return; renamingPageId = p.id; render(); } },
     { label: "⧉ Duplicate", action: () => duplicatePage(p) },
     { label: "★ Set as Home", disabled: p.isHome, action: () => {
+        if (!(p = settledPage(p))) return;
         snapshot(); project.pages.forEach(x => x.isHome = false); p.isHome = true; render();
       } },
     { sep: true },
@@ -385,6 +386,7 @@ function openPageMenu(p, x, y) {
   ]);
 }
 function duplicatePage(p) {
+  if (!(p = settledPage(p))) return;
   snapshot();
   const np = JSON.parse(JSON.stringify(p));
   np.id = nextId("p"); np.isHome = false;
@@ -404,7 +406,7 @@ function duplicatePage(p) {
   toast("Page duplicated");
 }
 function deletePage(p) {
-  if (project.pages.length === 1) return;
+  if (!(p = settledPage(p)) || project.pages.length === 1) return;
   snapshot();
   project.pages = project.pages.filter(x => x.id !== p.id);
   project.pages.forEach(pg => pg.elements.forEach(el => {   // clear links / includes pointing here
@@ -1122,6 +1124,7 @@ function openTemplateMenu(x, y) {
   openPopmenu(x, y, (CFG.templates || []).map(t => ({ label: t.label, action: () => applyTemplate(t) })));
 }
 function applyTemplate(t) {
+  if (!settledPage(activePage())) return;
   snapshot();
   let p = activePage();
   if (p.elements.length || p.memos.length) {
@@ -1426,6 +1429,7 @@ document.addEventListener("click", (e) => {
   const act = btn.dataset.act;
   if (act === "newpage") {
     // no dialog: add the page, then let its name be edited in the list / 不弹窗：先建页，再在列表里内联改名
+    if (!settleCode()) return;
     snapshot();
     const p = createPage(freePageName(project.pages, project.pages.length + 1));
     project.activePageId = p.id; renamingPageId = p.id; clearSel(); render();
@@ -1479,10 +1483,14 @@ $("#canvasPreset").addEventListener("change", (e) => {
   const v = e.target.value;
   if (v === "custom") return;
   const p = CANVAS_PRESETS[+v];
-  if (p) { snapshot(); applyCanvasSize(p.w, p.h); }
+  if (p) setCanvasSize(p.w, p.h);
 });
-$("#canvasW").addEventListener("change", (e) => { const v = parseInt(e.target.value); if (v) { snapshot(); applyCanvasSize(v, activePage().canvasH); } });
-$("#canvasH").addEventListener("change", (e) => { const v = parseInt(e.target.value); if (v) { snapshot(); applyCanvasSize(activePage().canvasW, v); } });
+$("#canvasW").addEventListener("change", (e) => { const v = parseInt(e.target.value); if (v) setCanvasSize(v, null); });
+$("#canvasH").addEventListener("change", (e) => { const v = parseInt(e.target.value); if (v) setCanvasSize(null, v); });
+function setCanvasSize(w, h) {     // from the toolbar; null = keep / 来自工具栏；null = 保持不变
+  if (!settledPage(activePage())) { syncCanvasControls(); return; }
+  snapshot(); applyCanvasSize(w || cw(), h || ch());
+}
 
 // ---- view mode switch / 视图切换 ----
 function setMode(m) {
@@ -1529,6 +1537,7 @@ function exportJSON() {
 
 // reset the whole project to a blank state (undoable) / 清空全部（可撤销）
 function clearAll() {
+  if (!settleCode()) return;
   snapshot();
   freshProject();
   clearSel();
@@ -1843,10 +1852,12 @@ function updateHighlight() {
 }
 function applyCode() {
   try {
-    const proj = parseMarkdown(codeArea.value);
+    const proj = parseMarkdown(codeArea.value), shown = activePage().name;
     snapshot();
     project = proj;
     migrate();              // fill defaults on the new project / 为新项目补默认值
+    const same = project.pages.find(p => p.name === shown);
+    if (same) project.activePageId = same.id;       // stay on the page that was open / 停留在原来打开的页面
     clearSel(); codeDirty = false;
     toast("Applied to design");
     return true;
@@ -1863,6 +1874,17 @@ function settleCode() {
   if (mode !== "code" || !codeDirty || applyCode()) return true;
   toast("Not done: fix or discard your code edits first");
   return false;
+}
+
+// The same for a change of one page: applying replaces all pages, so the page is looked up again by its name.
+// null = stop: the edits cannot be parsed, or they removed or renamed that page.
+// 针对某一页的操作也一样：应用会替换全部页面，因此按页名重新查找；返回 null = 停止（解析失败，或该页已被编辑删除、改名）。
+function settledPage(page) {
+  if (!settleCode()) return null;
+  if (project.pages.includes(page)) return page;
+  const now = project.pages.find(p => p.name === page.name);
+  if (!now) { render(); toast("Code edits applied; that page is gone — choose again"); }
+  return now || null;
 }
 
 codeArea.addEventListener("input", () => { codeDirty = true; codeDiscarded = null; updateHighlight(); });

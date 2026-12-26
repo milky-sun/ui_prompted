@@ -134,6 +134,7 @@ function copyChanges() {
 function applyAgentEdits(data) {
   if (!data || data.format !== AgentDiff.EDITS_FORMAT || !Array.isArray(data.edits)) throw new Error("Not an agent edits file");
   if (data.version !== AgentDiff.EDITS_VERSION) throw new Error("Unsupported edits version");
+  if (!settleCode()) return { applied: 0, skipped: ["unapplied code edits"] };
   const names = project.pages.map(p => p.name), todo = [], skipped = [];
   data.edits.forEach(ed => {
     const page = project.pages.find(p => p.name === ed.page), el = page && page.elements.find(e => e.name === ed.name);
