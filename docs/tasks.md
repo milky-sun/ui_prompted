@@ -67,7 +67,7 @@
 
 ### T-000030 捨てたコードの編集が、JSON の Import や Redo の後も ⌘Z で戻り、Apply すると今の設計を置き換える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 5
 - origin: `review`
