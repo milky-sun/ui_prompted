@@ -114,7 +114,7 @@ try{
   // the keys for undo and redo in the visual view
   {const press=(k,o)=>document.dispatchEvent(new KeyboardEvent("keydown",Object.assign({key:k,bubbles:true,cancelable:true},o))), n=()=>activePage().elements.length, start=()=>{codeDiscarded=null; codeDirty=false; freshProject(); migrate(); setMode("visual"); undoStack.length=redoStack.length=0; if(document.activeElement) document.activeElement.blur(); addElement("button",50,50);};
    for(const [name,mod] of [["ctrl",{ctrlKey:true}],["cmd",{metaKey:true}]]){
-    start(); press("z",mod); ok(`keys: ${name}+Z undoes`,n()===0,n()); press("z",{...mod,shiftKey:true}); ok(`keys: ${name}+Shift+Z redoes`,n()===1,n()); press("z",mod); press("y",mod); ok(`keys: ${name}+Y redoes`,n()===1,n());}
+    start(); press("z",mod); ok(`keys: ${name}+Z undoes`,n()===0,n()); press("Z",{...mod,shiftKey:true}); ok(`keys: ${name}+Shift+Z redoes`,n()===1,n()); press("z",mod); press("y",mod); ok(`keys: ${name}+Y redoes`,n()===1,n());}
    start(); const p=createPage("Gone"); migrate(); render(); deletePage(p); press("z",{ctrlKey:true}); ok("keys: a deleted page comes back",project.pages.length===2,project.pages.length);
    start(); press("z",{}); ok("keys: Z alone does nothing",n()===1); setMode("preview"); press("z",{ctrlKey:true}); ok("keys: no undo in the preview",n()===1); setMode("visual"); setSel("el",[activePage().elements[0].id]); render(); document.querySelector("#pText").focus(); press("z",{ctrlKey:true}); ok("keys: in a text field undo is left to the field",n()===1); document.activeElement.blur();}
   // names of pages: taken names that come later, two new pages, names of spaces only

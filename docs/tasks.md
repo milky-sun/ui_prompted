@@ -14,7 +14,7 @@
 
 ### T-000020 ⌘/Ctrl+Z の割り当てと、止める呼び出しの検査を、テストで守る
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 71
 - origin: `review`
@@ -22,6 +22,7 @@
 - acceptance: visual 表示で keydown の ⌘/Ctrl+Z を送って戻ることをテストが確かめ、割り当てを外した写しでそのテストが赤になる。window["confirm"](...) の形を足した写しで検査が赤になる。node tests/run.mjs がすべて通る
 - SoT: tests/app.js
 - note 2026-12-26: 判定役が見つけたテストの穴: migrate() の補う名前が後ろのページと重なる場合、新しいページのボタンの名前の重複、空白だけのページ名、要素の追加・削除だけでは差分に order が出ないこと
+- result 2026-12-26: commit 3776f29 と、この commit の 1 語。visual 表示の ⌘/Ctrl+Z・Shift+Z・Y、確認ダイアログの呼び出しの各形、ページ名、並び順、復元の target のテストを足した。実装役が 7 通り、別の agent が 5 通り壊し、Shift+Z の大文字を除いて赤。それも直して赤を確かめた。残り: (0,confirm)(...) や文字列の連結で作った呼び出しは、検査に掛からない
 
 ### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
 
