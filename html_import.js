@@ -33,6 +33,7 @@
 
   function buildFileMap(files) {
     const map = new Map();   // normalized lowercase path → File
+    map.encodings = new Map();                // File → the encoding it was read with / 读取时使用的编码
     map.paths = new Map();   // File → that path; "" for files picked one by one, whose folders are unknown / 逐个选择的文件没有文件夹信息，记为 ""
     for (const f of files) {
       const rel = normPath(f.webkitRelativePath || f.name).toLowerCase();
@@ -71,7 +72,7 @@
 
   // The encoding as a browser finds it: byte order mark, then what the file names (<meta charset>, @charset), then
   // that of the page (for CSS). 与浏览器相同的顺序判断编码：BOM → 文件自己的声明 → 所属页面的编码（CSS）
-  async function readText(file, fileMap, warnings) {
+  async function readText(file, fileMap, warnings, outer) {     // outer = the encoding to use for CSS that names none / CSS 未声明时使用的编码
     const bytes = new Uint8Array(await file.arrayBuffer()), css = !/\.html?$/i.test(file.name);
     const starts = (...b) => b.every((v, i) => bytes[i] === v);
     const bom = starts(0xef, 0xbb, 0xbf) ? "utf-8" : starts(0xff, 0xfe) || (!css && starts(0x3c, 0, 0x3f, 0)) ? "utf-16le" : starts(0xfe, 0xff) || (!css && starts(0, 0x3c, 0, 0x3f)) ? "utf-16be" : "";
@@ -85,7 +86,7 @@
     own = own.trim().replace(/^utf-16(le|be)?$/i, "utf-8");     // a name that can be read as ASCII is not UTF-16
     if (!own && !css && /\x1b\$[@B]/.test(ascii)) own = "iso-2022-jp";
     let dec = null;
-    for (const label of [bom, own, css && fileMap.encoding]) if (label && !dec) {
+    for (const label of [bom, own, css && outer]) if (label && !dec) {
       try { dec = new TextDecoder(label); } catch (e) { warnings.push(`Unknown text encoding "${cutText(label, 40)}" in ${cutText(file.name, 80)}`); }
     }
     if (!dec) {
@@ -95,7 +96,7 @@
         warnings.push(`${cutText(file.name, 80)} is not UTF-8 and does not name its encoding — its text may be wrong`);
       }
     }
-    if (!css) fileMap.encoding = dec.encoding;
+    fileMap.encodings.set(file, dec.encoding);
     return dec.decode(bytes);
   }
 
@@ -141,7 +142,7 @@
       else if (c === "}" && !open.length) t = "!";             // makes the next rule invalid, as it does alone / 与单独使用时一样，只让下一条规则无效
       out += t; i = j;
     }
-    return out + open.reverse().join("");
+    return out + open.reverse().join("") + "\n{}";              // ends a rule that has only its beginning, such as "i" / 结束只写了开头的规则
   }
   // Put imported files in the place of each @import, with its conditions (layer, supports, media). As in a browser, an
   // @import counts only before all other rules. One that cannot be used is reported. `open` = files being read, against cycles.
@@ -152,10 +153,11 @@
       const gap = /(?:\s|<!--|-->|\/\*[\s\S]*?\*\/)*/y; gap.lastIndex = i; i += gap.exec(css)[0].length;
       const at = /^@(import|layer|charset)(?![\w-])/i.exec(css.slice(i, i + 12));
       if (!at) break;
-      let j = i + at[0].length, text = "", block = false;
-      while (j < css.length && css[j] !== ";") {
-        if (css[j] === "{") { block = true; break; }
-        const e = css[j] === "(" ? bracketEnd(css, j) : pieceEnd(css, j), t = css.slice(j, e);
+      let j = i + at[0].length, text = "", block = false, depth = 0;
+      while (j < css.length && (depth || css[j] !== ";")) {
+        if (!depth && css[j] === "{") { block = true; break; }
+        const e = pieceEnd(css, j), t = css.slice(j, e);
+        if (/^[({[]$/.test(t)) depth++; else if (depth && /^[)}\]]$/.test(t)) depth--;
         text += t.startsWith("/*") ? " " : t; j = e;
       }
       if (block) break;                          // "@layer a { ... }": the first rule / 第一条普通规则
@@ -167,7 +169,7 @@
       if (!ref) continue;                        // not valid in a browser either / 在浏览器中同样无效
       const f = resolveRef(ref, fileMap, from, warnings);
       if (!f) lostCss("CSS import", ref, warnings);
-      else if (!open.includes(f)) out += withConditions(selfContained(await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, f, [...open, f])), m[6].replace(/\/\*[\s\S]*?\*\//g, " ").trim()) + "\n";
+      else if (!open.includes(f)) out += withConditions(selfContained(await inlineCss(await readText(f, fileMap, warnings, fileMap.encodings.get(from)), fileMap, warnings, f, [...open, f])), m[6].trim()) + "\n";
     }
     return out + css.slice(i);
   }
@@ -205,7 +207,7 @@
     dropValues(doc, warnings);
     const sheets = [...doc.querySelectorAll("link")].filter(l => /(^|\s)stylesheet(\s|$)/i.test(l.getAttribute("rel") || "") ||
       // <link rel="preload" as="style" onload="this.rel='stylesheet'">: in effect once loaded / 预加载后再切换为样式表的写法
-      (/^style$/i.test(l.getAttribute("as") || "") && /\brel\s*=\s*(["'])stylesheet\1/i.test(l.getAttribute("onload") || ""))).map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
+      (/^style$/i.test(l.getAttribute("as") || "") && /stylesheet/i.test(l.getAttribute("onload") || ""))).map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
     const URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href", "data"];
     for (const el of doc.querySelectorAll("*")) {
       for (const name of el.getAttributeNames()) {
@@ -224,7 +226,7 @@
       if (!f) { lostCss("stylesheet", href, warnings); link.remove(); continue; }
       const st = doc.createElement("style");
       if (media) st.setAttribute("media", media);
-      intoStyle(st, await inlineCss(await readText(f, fileMap, warnings), fileMap, warnings, f, [f]));
+      intoStyle(st, await inlineCss(await readText(f, fileMap, warnings, link.getAttribute("charset") || fileMap.encodings.get(from)), fileMap, warnings, f, [f]));
       link.replaceWith(st);
     }
     // measuring must not touch the network (CSS @import and url(), poster, preload, refresh, ...): one policy
@@ -405,6 +407,7 @@
   }
   const HAS_WORD = /[\p{L}\p{N}]/u;
   const HAS_TEXT = /[\p{L}\p{N}\p{Extended_Pictographic}★☆]/u;     // also stars and emoji, but no separators / 含星号与 emoji，不含分隔符
+  const HAS_SIGN = /[^\s\p{C}]/u;
 
   const H_ANY = "h1, h2, h3, h4, h5, h6";
 
@@ -575,7 +578,7 @@
       const own = parseFloat(cs.opacity);
       return { color: c.hex, opacity: round2(c.a * (isNaN(own) ? 1 : own)) };
     };
-    let gradients = 0, longTexts = 0;
+    let gradients = 0, longTexts = 0, signs = 0;
     const clip = (t) => { if (t.length > 120) longTexts++; return cutText(t, 120); };
 
     // a box is only visible if it differs from what is behind it / 与背后颜色相同的底色等于看不见
@@ -642,7 +645,7 @@
     // 广度优先：截断时保住浅层（结构性）元素
     const queue = [];
     // text directly in <body>: then the body is read like any other container / 文字直接写在 <body> 里时，把 body 当作普通容器读取
-    if (win.getComputedStyle(doc.body).visibility !== "hidden" && [...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_TEXT.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
+    if (win.getComputedStyle(doc.body).visibility !== "hidden" && [...doc.body.childNodes].some(c => c.nodeType === 3 && HAS_SIGN.test(c.data))) queue.push({ node: doc.body, depth: -1, groupKey: null, bg: pageBg });
     else for (const c of doc.body.children) queue.push({ node: c, depth: 0, groupKey: null, bg: pageBg });
 
     while (queue.length) {
@@ -842,13 +845,14 @@
           const fg = fgOf(cs);
           if (fg.opacity) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: q.left + sx, y: q.top + sy, w: q.width, h: q.height }, gk,
             Object.assign({ text: clip(t) }, fg)));
-        }
+        } else if (c.nodeType === 3 && HAS_SIGN.test(c.data)) signs++;
       }
     }
 
     if (truncated) warnings.push("Truncated at " + maxElements + " elements — page is large, deeper details were omitted");
     if (longTexts) warnings.push(longTexts + " text(s) longer than 120 characters were cut");
     if (gradients) warnings.push(gradients + " text(s) filled with a gradient or an image got one plain color");
+    if (signs) warnings.push(signs + " sign(s) standing between elements, such as | or →, were left out");
     if (tooDeep) warnings.push(tooDeep + " part(s) nested deeper than " + MAX_DEPTH + " levels were skipped");
     return { elements: out, iframes, warnings, stats: { emitted: out.length, visited, truncated } };
   }
@@ -876,10 +880,8 @@
 
     // iframes → sub-pages, ONE level only (nested iframes stay plain boxes)
     // iframe → 子页面，仅一层（更深的 iframe 只留普通框）
-    const encoding = fileMap.encoding;
     for (let i = 0; i < res.iframes.length; i++) {
       const info = res.iframes[i];
-      fileMap.encoding = encoding;
       const name = prepared.title + "_iframe" + (res.iframes.length > 1 ? "_" + (i + 1) : "");
       let subEls = [], subH = info.h;
       try {

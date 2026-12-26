@@ -146,8 +146,14 @@ function cutText(s, max) {
 function xmlSafe(s) { return String(s == null ? "" : s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|\p{Cs}/gu, ""); }
 
 // ---- ID / 唯一ID ----
+// a number written as text, "12" or "12px"; anything else gives NaN / 文本形式的数字，其他内容返回 NaN
+function numberOf(t) {
+  return /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(px)?\s*$/i.test(t) ? parseFloat(t) : NaN;
+}
 function nextId(prefix) {
-  project.seq = (project.seq || 0) + 1;
+  // ids of a file written by hand may lie ahead / 手写文件里的编号可能在前方
+  do project.seq = (project.seq || 0) + 1;
+  while ((project.pages || []).some(p => p.id === prefix + project.seq || (p.elements || []).some(e => e.id === prefix + project.seq || e.groupId === prefix + project.seq) || (p.memos || []).some(m => m.id === prefix + project.seq)));
   return prefix + project.seq;
 }
 
@@ -886,8 +892,8 @@ function renderProps() {
   $("#pNote").oninput = (e) => { obj.note = e.target.value; renderCanvas(); save(); };
   ["W","H","X","Y"].forEach(k => {
     $("#p" + k).onchange = (e) => {
-      const v = parseFloat(e.target.value);
-      if (Number.isFinite(v)) { obj[k.toLowerCase()] = v; renderCanvas(); save(); }
+      const v = numberOf(e.target.value);
+      if (Number.isFinite(v)) { e.target.value = v; obj[k.toLowerCase()] = v; renderCanvas(); save(); }
       else e.target.value = obj[k.toLowerCase()];      // not a number: keep and show the old one / 不是数字：保留并显示原值
     };
   });
@@ -1679,7 +1685,7 @@ function repairIds(proj) {
   all.forEach(o => { o.id = text(o.id); });
   const LIMIT = 1e12, seq = Number(proj.seq);     // beyond the limit counting would stop working / 超过上限后计数会失效
   const top = all.reduce((n, o) => [o.id, text(o.groupId)].reduce((m, v) => { const k = +(/\d+$/.exec(v) || [0])[0]; return k < LIMIT ? Math.max(m, k) : m; }, n), 0);
-  proj.seq = Number.isInteger(seq) && seq >= top && seq < LIMIT ? seq : top;
+  proj.seq = Number.isInteger(seq) && seq >= top && seq < 2 * LIMIT ? seq : top;
   const used = new Set(all.map(o => o.id)), seen = new Set();
   const own = (o, prefix) => {
     if (!o.id || seen.has(o.id)) { do o.id = nextId(prefix); while (used.has(o.id)); used.add(o.id); }
@@ -1988,7 +1994,7 @@ function parseScreen(xml, page, id, linkFix, refFix, line, miss) {     // line =
   const number = (n, a, d) => {
     const v = (n.getAttribute(a) || "").trim();
     if (!v) return d;
-    const x = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(px)?$/i.test(v) ? parseFloat(v) : NaN;
+    const x = numberOf(v);
     if (!Number.isFinite(x)) fail(n, `${a}="${cutText(v, 20)}" is not a number`);
     return x;
   };
