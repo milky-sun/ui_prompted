@@ -105,6 +105,8 @@ try{
    start(); edit(); click('[data-act="clear"]'); menu()[0].click(); ok(T+"clear",project.pages.length===1&&!texts()&&!codeDirty,texts()); $("#cApply").click(); ok(T+"clear, then Apply",!texts(),texts()); undo(); undo(); ok(T+"clear is undone back to the code edits",texts().startsWith("Edited"),texts());
    start(); const all=JSON.stringify(project.pages); type(bad); click('[data-act="clear"]'); menu()[0].click(); ok(T+"clear stops when the code is broken",JSON.stringify(project.pages)===all&&codeDirty);
    start(); type(codeArea.value.replace(/Second/g,"Other")); row(1); pick("Delete"); ok(T+"a page renamed in the code is not deleted by its old name",pages()==="Home,Other"&&/choose again/.test(said()),[pages(),said()]);
+   start(); ops["agent edits"][0](); const col=project.pages[1].elements[0].color, bar=$("#fillColor"); bar.value="#ff0000"; bar.dispatchEvent(new Event("input",{bubbles:true})); ok(T+"the Style color changes nothing behind the code",project.pages[1].elements[0].color===col&&codeArea.value===buildMarkdown(),project.pages[1].elements[0].color);
+   start(); project.pages[1].name="Home"; migrate(); render(); edit(); row(1); pick("Delete"); ok(T+"of two pages that had the same name the right one is deleted",pages()==="Home"&&texts()==="Edited",[pages(),texts()]);
    start(); $("#cApply").click(); ok("Apply stays on the open page",activePage().name==="Second",activePage().name); codeDirty=false; setMode("visual");}
   ok("no dialog was opened",dialogs===0,dialogs);}
  // JSON import: a file that cannot be used changes nothing; one that can is undone by undo and survives Apply

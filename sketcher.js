@@ -328,6 +328,7 @@ function syncStyleControls() {
 // apply a Style control to the current selection live (WYSIWYG) and keep as default
 // 把样式控件实时应用到选中元素（所见即所得），同时作为新元素默认值
 function applyStyleToSelection(key, val) {
+  if (mode === "code") return;   // nothing is seen as selected there, and the code would not show the change / Code 视图里看不到选中，也不会反映改动
   if (selection.kind === "el" && selection.ids.length) {
     flushEditSnap();   // push pre-edit state on first change of this focus session
     selObjs().forEach(o => o[key] = val);
