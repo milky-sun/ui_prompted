@@ -1635,14 +1635,31 @@ function importProject(data) {
 // a file edited by hand may lack ids or numbers; new ids must not repeat the ones in the file
 // 手工改过的文件可能缺少 id 或数字；新 id 不能与文件里已有的重复
 function repairIds(proj) {
-  const all = proj.pages.flatMap(p => [p, ...p.elements, ...(p.memos || [])]);
-  const top = all.reduce((n, o) => Math.max(n, +(/\d+$/.exec(o.id) || [0])[0]), 0);
-  if (!(proj.seq >= top)) proj.seq = top;
+  // ids are text, and each belongs to one thing: a page or element copied by hand in the file gets a new one.
+  // Links and groups that use a number stay connected. 编号必须是文本且唯一：手工复制的页面或元素换新编号；用数字写的链接和编组保持有效
+  const text = v => typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : "";
+  const lists = p => [p.elements || [], p.memos || []];
+  const all = proj.pages.flatMap(p => [p, ...lists(p).flat()]);
+  proj.activePageId = text(proj.activePageId);
+  all.forEach(o => { o.id = text(o.id); });
+  const top = all.reduce((n, o) => [o.id, text(o.groupId)].reduce((m, v) => Math.max(m, +(/\d+$/.exec(v) || [0])[0]), n), 0);
+  if (!(proj.seq >= top)) proj.seq = Number.isSafeInteger(top) ? top : 0;
+  const used = new Set(all.map(o => o.id)), seen = new Set();
+  const own = (o, prefix) => {
+    if (!o.id || seen.has(o.id)) { do o.id = nextId(prefix); while (used.has(o.id)); used.add(o.id); }
+    seen.add(o.id);
+  };
   const size = (o, w, h) => [["x", 0], ["y", 0], ["w", w], ["h", h]].forEach(([k, d]) => { if (!Number.isFinite(o[k])) o[k] = d; });
+  proj.pages.forEach(p => own(p, "p"));        // first, so that links to a page stay right / 页面优先，链接才不会错
+  let home = false;
   proj.pages.forEach(p => {
-    if (!p.id) p.id = nextId("p");
-    p.elements.forEach(e => { if (!e.id) e.id = nextId("e"); size(e, 100, 40); });
-    (p.memos || []).forEach(m => { if (!m.id) m.id = nextId("m"); size(m, 180, 70); });
+    if (home) p.isHome = false; else home = !!p.isHome;
+    const [els, memos] = lists(p);
+    els.forEach(e => {
+      own(e, "e"); size(e, 100, 40);
+      ["linkTo", "ref", "groupId"].forEach(k => { if (e[k] !== undefined) e[k] = text(e[k]) || null; });
+    });
+    memos.forEach(m => { own(m, "m"); size(m, 180, 70); });
   });
 }
 $("#fileInput").addEventListener("change", (e) => {
@@ -2183,6 +2200,7 @@ function toast(msg) {
 buildCanvasPresets();
 if (!load()) freshProject();
 if (!project.pages || !project.pages.length) freshProject();
+repairIds(project);           // a file taken in by an older version / 旧版本导入的文件
 migrate();
 if (storedRaw !== null || !(STORE_KEY_LEGACY && localStorage.getItem(STORE_KEY_LEGACY))) savedDesign = designKey();   // else: old key, to be saved under the new one / 旧键的数据需写入新键
 loadPrefs();
