@@ -91,7 +91,7 @@
 
 ### T-000032 複数の出力を比べるテストは、判定に出す前に出力ごとに 1 回壊して確かめると、テストの決まりに書く
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 70
 - origin: `review`
