@@ -482,17 +482,7 @@ window.APP_CONFIG = {
   // exposed for testing & future reuse / 暴露便于测试与复用
   // everything the import could not carry over, until the user closes it; nothing when there is none
   // 列出导入时没能带过来的内容，由用户关闭；没有警告则不显示
-  function showImportWarnings(list) {
-    const old = $("#importWarnings"); if (old) old.remove();
-    if (!list || !list.length) return;
-    const box = document.createElement("div");
-    box.id = "importWarnings"; box.setAttribute("role", "status");
-    const head = document.createElement("div"), title = document.createElement("b"), close = document.createElement("button"), ul = document.createElement("ul");
-    title.textContent = "Import warnings (" + list.length + ")";
-    close.textContent = "✕"; close.title = "Close"; close.setAttribute("aria-label", "Close"); close.onclick = () => box.remove();
-    list.forEach(w => { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); });
-    head.append(title, close); box.append(head, ul); document.body.appendChild(box);
-  }
+  function showImportWarnings(list) { showNotes("importWarnings", "Import warnings", list); }
 
   window.applyHtmlImport = function (res) {
     showImportWarnings(res.warnings);

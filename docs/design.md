@@ -48,6 +48,8 @@ The only place for design decisions and the data model. **Read it before changin
   `<screen name>` holds the exact name; the heading is its one-line form and wins only when it was edited by hand.
 - **XML 转义**: `esc()` 转义 `& < > "`，换行（含 U+2028/2029）和制表符写成 `&#10;` 等：文字绝不能让 Markdown 另起一行；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
   `xmlSafe()` drops characters that XML does not allow, on import, in `migrate()` and in every output. The xml block ends at a line that starts with the fence; backticks inside a line are text.
+- **读不懂的内容不能悄悄消失 / Nothing is left out in silence**: `parseMarkdown(md, lost)`。像是设计的一部分却读不懂（未闭合的代码块、`##Two`、嵌套元素、`x="auto"`、块外的标签等）→ 抛出 `line N: …`，设计不变；其余没采用的（普通文字、未知属性、指向不存在页面的 link 等）记入 `lost`，由 `showNotes("codeNotes", …)` 列出，直到用户关闭。给语法加新写法时，也要归入"采用 / 报错 / 列出"之一。
+  What looks like design but cannot be read is an error with its line; anything else that is not taken in is listed. Every new form of the syntax must be one of: taken in, refused, listed.
 - **Code 视图**: 可编辑的 Markdown+XML，`buildMarkdown()` 生成、`parseMarkdown()` 解析回模型（双向）。"应用 Apply" 显式回写；解析失败则留在 code 模式并 toast 报错。设计变化时 `render()` 会刷新 Code 视图，有未应用的编辑时除外：从代码以外改动设计的操作（新建/复制/删除/改名页面、设为 Home、模板、画布尺寸、Clear、Import HTML/JSON、agent 修改）先用 `settleCode()` / `settledPage()` 应用这些编辑，代码有错则不执行。新增这类操作时也要先调用。Apply 后停留在原来打开的页面。
 - **Import JSON**: `importProject()` 先检查再替换，可撤销；文件不可用时项目、画面、撤销历史都不变。缺少的 id 与数字由 `repairIds()` 补全。A file that cannot be used changes nothing.
   `render()` refreshes the Code view when the design changes, except over unapplied edits (Import HTML applies them first, and imports nothing if they do not parse).

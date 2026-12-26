@@ -241,10 +241,11 @@
   .popmenu button:disabled:hover { background: none; color: var(--text); }
   #otherTab { position: fixed; z-index: 260; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); background: var(--panel-2); color: var(--text); border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px #0006; }
   #otherTab button { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer; font-size: 13px; padding: 4px 10px; }
-  #importWarnings { position: fixed; z-index: 250; right: 16px; top: 72px; width: 340px; max-width: calc(100vw - 32px); max-height: 50vh; overflow: auto; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); font-size: 13px; }
-  #importWarnings > div { display: flex; justify-content: space-between; align-items: center; }
-  #importWarnings button { background: none; border: none; color: var(--text); cursor: pointer; font-size: 14px; padding: 4px 6px; }
-  #importWarnings ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+  .notes { position: fixed; z-index: 250; right: 16px; top: 72px; width: 340px; max-width: calc(100vw - 32px); max-height: 50vh; overflow: auto; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); font-size: 13px; }
+  .notes > div { display: flex; justify-content: space-between; align-items: center; }
+  .notes button { background: none; border: none; color: var(--text); cursor: pointer; font-size: 14px; padding: 4px 6px; }
+  .notes ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+  #codeNotes { top: auto; bottom: 72px; }
   .popmenu .sep { height: 1px; background: var(--border); margin: 4px 2px; }
   .page-rename { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; color: var(--text); padding: 4px 6px; font-size: 13px; font-family: inherit; }
   /* text position 3x3 picker / 文本位置九宫格 */
