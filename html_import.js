@@ -68,20 +68,35 @@
     });
   }
 
-  // resolve @import one extra level / @import 只递归一层
-  async function inlineCss(cssText, fileMap, depth, warnings) {
-    if (depth > 1) return cssText;
-    const re = /@import\s+(?:url\(\s*)?["']?([^"')\s]+)["']?\s*\)?[^;]*;/g;
-    const jobs = [];
-    let m;
-    while ((m = re.exec(cssText))) jobs.push([m[0], m[1]]);
-    let out = cssText;
-    for (const [stmt, ref] of jobs) {
-      const f = resolveRef(ref, fileMap);
-      if (f) out = out.replace(stmt, await inlineCss(await readText(f), fileMap, depth + 1, warnings));
-      else { out = out.replace(stmt, ""); warnings.push("Missing CSS import: " + ref); }
+  // Put the text of imported files in the place of each @import, with its conditions (layer, supports, media).
+  // An import that cannot be used is reported, never dropped in silence. `open` = files being read, against cycles.
+  // 用文件内容替换 @import，并保留其条件（layer / supports / media）；用不了的要给出警告。open = 正在读取的文件，防循环。
+  const IMPORT = /\/\*[\s\S]*?\*\/|@import\s*(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)|"([^"]*)"|'([^']*)')\s*([^;]*)(?:;|$)/gi;
+  async function inlineCss(cssText, fileMap, warnings, open = []) {
+    let out = "", at = 0;
+    for (const m of cssText.matchAll(IMPORT)) {
+      if (m[0].startsWith("/*")) continue;
+      const ref = (m[1] || m[2] || m[3] || m[4] || m[5] || "").trim(), f = resolveRef(ref, fileMap);
+      out += cssText.slice(at, m.index); at = m.index + m[0].length;
+      if (!f) lostCss("CSS import", ref, warnings);
+      else if (!open.includes(f)) out += withConditions(await inlineCss(await readText(f), fileMap, warnings, [...open, f]), m[6].trim());
     }
-    return out;
+    return out + cssText.slice(at);
+  }
+  function withConditions(css, cond) {
+    const layer = /^layer(?:\(([^)]*)\))?(?=\s|$)/i.exec(cond); if (layer) cond = cond.slice(layer[0].length).trim();
+    const sup = /^supports\(((?:[^()]|\([^()]*\))*)\)/i.exec(cond); if (sup) cond = cond.slice(sup[0].length).trim();
+    if (layer) css = `@layer ${layer[1] || ""} {\n${css}\n}`;
+    if (sup) css = `@supports (${sup[1]}) {\n${css}\n}`;
+    return cond ? `@media ${cond} {\n${css}\n}` : css;
+  }
+  function lostCss(what, ref, warnings) {
+    warnings.push(/^(https?:)?\/\//i.test(ref) ? `${what} from the web was not loaded: ${cutText(ref, 100)}` : `Missing ${what}: ${cutText(ref, 100)}`);
+  }
+  // styles loaded without blocking: <link media="print" onload="this.media='all'"> / 常见的异步加载写法，实际对屏幕生效
+  function mediaOf(link) {
+    const later = /\bmedia\s*=\s*(["'])(.*?)\1/i.exec(link.getAttribute("onload") || "");
+    return later ? later[2] : link.getAttribute("media") || "";
   }
 
   // make a parsed document self-contained, script-free and image-free
@@ -95,6 +110,7 @@
     // 除 <script> 外的活性内容也一并拔除：内联事件、javascript: URL、插件标签。
     // 测量 iframe 有沙箱，但兜底路径会摘掉沙箱，所以标记本身必须无害。
     doc.querySelectorAll("object, embed, applet").forEach(n => n.remove());
+    const sheets = [...doc.querySelectorAll('link[rel~="stylesheet" i]')].map(link => ({ link, media: mediaOf(link) }));   // before on* goes / 须在移除 on* 之前
     const URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href", "data"];
     for (const el of doc.querySelectorAll("*")) {
       for (const name of el.getAttributeNames()) {
@@ -102,17 +118,17 @@
         else if (URL_ATTRS.includes(name) && /^\s*javascript:/i.test(el.getAttribute(name) || "")) el.removeAttribute(name);
       }
     }
-    for (const lk of [...doc.querySelectorAll('link[rel~="stylesheet"]')]) {
-      const href = lk.getAttribute("href");
-      const f = resolveRef(href, fileMap);
-      if (f) {
-        const st = doc.createElement("style");
-        st.textContent = await inlineCss(await readText(f), fileMap, 0, warnings);
-        lk.replaceWith(st);
-      } else {
-        if (href && !/^https?:/i.test(href)) warnings.push("Missing stylesheet: " + href);
-        lk.remove();
-      }
+    for (const st of doc.querySelectorAll("style")) {
+      if (/@import/i.test(st.textContent)) st.textContent = await inlineCss(st.textContent, fileMap, warnings);
+    }
+    for (const { link, media } of sheets) {
+      const href = (link.getAttribute("href") || "").trim(), f = resolveRef(href, fileMap);
+      if (!href || link.hasAttribute("disabled") || /\balternate\b/i.test(link.getAttribute("rel"))) { link.remove(); continue; }   // not in effect in a browser either
+      if (!f) { lostCss("stylesheet", href, warnings); link.remove(); continue; }
+      const st = doc.createElement("style");
+      if (media) st.setAttribute("media", media);
+      st.textContent = (await inlineCss(await readText(f), fileMap, warnings, [f])).replace(/<\/style/gi, "<\\/style");
+      link.replaceWith(st);
     }
     // measuring must not touch the network (CSS @import and url(), poster, preload, refresh, ...): one policy
     // blocks every load except data: URLs. Links other than stylesheets and all <meta http-equiv> go too.
@@ -384,6 +400,15 @@
         linkTo: null, ref: null, groupKey: groupKey || null,
       }, extra || {});
     };
+    // A footer or a video in "#ffffff" is drawn in the dark default of its type (white = no color chosen), so a
+    // white one gets the nearest color. 这两种类型的 "#ffffff" 表示"未选颜色"，会画成深色默认；真正的白底改用最接近的颜色
+    const solid = (hex) => ({ color: hex === "#ffffff" ? "#fefefe" : hex });
+    // the line of a rule: its background, or else its border / 分隔线的颜色：底色，否则取边框
+    const ruleColor = (cs) => {
+      if (bgVisible(cs)) return {};
+      const side = ["Top", "Bottom", "Left", "Right"].find(s => sideVisible(cs, s)), c = side && parseColor(cs["border" + side + "Color"]);
+      return c ? { color: c.hex, opacity: round2(c.a * (parseFloat(cs.opacity) || 1)) } : { color: "#d0d0d0" };
+    };
     const fgColorOf = (cs) => { const c = parseColor(cs.color); return (c && c.hex) || "#1d2330"; };
 
     // a box is only visible if it differs from what is behind it / 与背后颜色相同的底色等于看不见
@@ -500,7 +525,7 @@
         if (["button", "submit", "reset"].includes(it)) { push(makeEl("button", node, cs, r, groupKey, { text: node.value || "Button" })); continue; }
         if (it === "checkbox") { push(makeEl("checkbox", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
         if (it === "radio") { push(makeEl("radio", node, cs, checkRect(node, r), groupKey, { text: checkText(node) })); continue; }
-        if (it === "range") { push(makeEl("divider", node, cs, r, groupKey, { note: "input.range" })); continue; }
+        if (it === "range") { push(makeEl("divider", node, cs, r, groupKey, { note: "input.range", color: "#d0d0d0" })); continue; }
         // a password is never taken over: it would stay in the saved project and in every export
         // 不带入密码：否则会留在保存的项目和所有导出里
         const value = it === "password" ? "" : node.value;
@@ -509,14 +534,14 @@
       }
       if (tag === "TEXTAREA") { push(makeEl("textarea", node, cs, r, groupKey, { text: node.getAttribute("placeholder") || "" })); continue; }
       if (tag === "SELECT") {
-        const selOpt = node.querySelector("option");
+        const selOpt = (node.selectedOptions || [])[0] || node.querySelector("option");
         push(makeEl("select", node, cs, r, groupKey, { text: selOpt ? textOf(selOpt, 30) : "Option" }));
         continue;
       }
       if (tag === "BUTTON") { push(makeEl("button", node, cs, r, groupKey, { text: textOf(node, 40) || "Button" })); continue; }
 
       // ---- media → box only (flattened, no bitmap) / 媒体一律只留框 ----
-      if (tag === "VIDEO") { push(makeEl("video", node, cs, r, groupKey)); continue; }
+      if (tag === "VIDEO") { push(makeEl("video", node, cs, r, groupKey, bgVisible(cs) ? solid(parseColor(cs.backgroundColor).hex) : {})); continue; }
       if (tag === "SVG" && r.w <= 48 && r.h <= 48) {
         push(makeEl("icon", node, cs, r, groupKey, { color: fgColorOf(cs), opacity: 1 }));
         continue;
@@ -528,7 +553,7 @@
 
       // ---- divider ----
       if (tag === "HR" || (r.h <= 3 && r.w >= 40 && bgVisible(cs))) {
-        push(makeEl("divider", node, cs, r, groupKey));
+        push(makeEl("divider", node, cs, r, groupKey, ruleColor(cs)));
         continue;
       }
 
@@ -559,7 +584,7 @@
         continue;
       }
       if (tag === "FOOTER" && r.w >= canvasW * 0.8) {
-        push(makeEl("footer", node, cs, r, groupKey, { text: textOf(node, 60) }));
+        push(makeEl("footer", node, cs, r, groupKey, Object.assign({ text: textOf(node, 60) }, solid(bgVisible(cs) ? parseColor(cs.backgroundColor).hex : under))));
         continue;
       }
 

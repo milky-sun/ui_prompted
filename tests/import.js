@@ -123,6 +123,34 @@ try{
   d=AgentDiff.diff(v,buildAgentExport()); ok("stacking: nothing changed is still unchanged",d.unchanged,d); activePage().elements[1].name="renamed"; d=AgentDiff.diff(v,buildAgentExport()); ok("stacking: a new name is not a new order",!d.unchanged&&!d.changedPages[0].order,d);
   start(); add("a",0,0,200,200); add("b",20,20,60,60); add("c",50,50,300,100); u=buildAgentExport(); move(["a","c","b"]); v=buildAgentExport(); d=AgentDiff.diff(u,v); ok("stacking: child of a frame and an element between them",v.pages[0].stacking?.join()==="a,c,b"&&!d.unchanged&&d.changedPages[0].order.join()==="a,c,b",[v.pages[0],d]);
   res=await load(`<section style="background:#def;height:200px;position:relative"><h2>A</h2><button style="position:absolute;bottom:-60px;left:40px;height:40px;background:#e00">Sign up</button></section><section style="background:#fed;height:200px"><h2>B</h2></section>`); start(); applyHtmlImport(res); ok("stacking: imported sections",buildAgentExport().pages[1].stacking?.join()===order().join(),buildAgentExport().pages[1]);}
+ // CSS takes effect as in the page: media, conditions of @import, imports in <style>; what is not used is reported
+ {const file=(n,t)=>new File([t],n,{type:n.endsWith("css")?"text/css":"text/html"}), site=async(head,css={},body="<p>x</p>")=>{const f=file("a.html",`<html><head>${head}</head><body>${body}</body></html>`), r=await HtmlImport.importHtmlFiles([f,...Object.entries(css).map(([n,t])=>file(n,t))],{canvasW:1280,htmlFile:f}); return {c:(r.pages[0].elements.find(e=>e.type==="text")||{}).color,w:r.warnings};};
+  const red="p{color:#ff0000}", blue="p{color:#0000ff}", L=(h,x="")=>`<link rel=stylesheet href="${h}" ${x}>`, R="#ff0000", B="#0000ff", cases={
+   "link media=print":[L("a.css")+L("b.css","media=print"),{"a.css":red,"b.css":blue},R],
+   "link media=screen":[L("a.css")+L("b.css","media=screen"),{"a.css":red,"b.css":blue},B],
+   "link media query for a wide window":[L("a.css")+L("b.css",'media="(min-width: 900px)"')+L("c.css",'media="(max-width: 900px)"'),{"a.css":red,"b.css":blue,"c.css":red},B],
+   "link loaded as print, then switched on":[L("a.css")+L("b.css",`media=print onload="this.onload=null;this.media='all'"`),{"a.css":red,"b.css":blue},B],
+   "alternate and disabled links":[L("a.css")+'<link rel="alternate stylesheet" title=x href=b.css>'+L("b.css","disabled"),{"a.css":red,"b.css":blue},R],
+   "$ patterns in an imported file":[L("a.css"),{"a.css":'@import "b.css";\nb{color:#111}',"b.css":`p::after{content:"$'$&$1"}`+blue},B],
+   "@import in <style>":['<style>@import "b.css";</style>',{"b.css":blue},B],
+   "@import url() in <style>, own rule wins":["<style>@import url( 'css/b.css' ) ;"+red+"</style>",{"b.css":blue},R],
+   "@import with media":[`<style>@import url(b.css) print; @import "a.css" screen and (min-width:100px);</style>`,{"a.css":red,"b.css":blue},R],
+   "@import with layer and supports":[`<style>@import "b.css" layer(base) supports(display: grid) screen; @import "a.css" supports(display: nonsense);</style>`,{"a.css":red,"b.css":blue},B],
+   "an unlayered rule beats a layer":[`<style>@import "a.css"; @import "b.css" layer(base);</style>`,{"a.css":red,"b.css":blue},R],
+   "@import over three files":[L("a.css"),{"a.css":'@import "b.css"',"b.css":'@import url("c.css");',"c.css":'@import "d.css";',"d.css":blue},B],
+   "@import in a circle":[L("a.css"),{"a.css":'@import "b.css";'+blue,"b.css":'@import "a.css";'+red},B],
+   "@import in a comment":['<style>/* @import "gone.css"; */ '+blue+"</style>",{},B],
+  };
+  for(const [k,[h,c,want]] of Object.entries(cases)){const r=await site(h,c); ok("css: "+k,r.c===want&&!r.w.length,[r.c,r.w]);}
+  const lost={"a stylesheet from the web":[L("https://cdn.example.com/x.css"),/stylesheet from the web.*cdn\.example/],"an import from the web":["<style>@import url(https://cdn.example.com/x.css);</style>",/import from the web.*cdn\.example/],"a missing import in <style>":['<style>@import "gone.css";</style>',/Missing CSS import: gone\.css/],"a missing stylesheet":[L("gone.css"),/Missing stylesheet: gone\.css/],"an import from the web, three files down":[L("a.css"),/import from the web/]};
+  for(const [k,[h,re]] of Object.entries(lost)){const r=await site(h+`<style>${blue}</style>`,{"a.css":'@import "b.css";',"b.css":'@import "c.css";',"c.css":'@import "//cdn.example.com/x.css";'}); ok("css: warns about "+k,r.w.length===1&&re.test(r.w[0])&&r.c===B,r);}
+  // white stays white on the screen, a rule can be seen, and a select shows what is chosen
+  const drawn=(e)=>{const g=document.createElementNS(SVGNS,"g"); drawShapes(g,Object.assign({id:"x"},e),0); return parseInt(g.querySelector("rect").getAttribute("fill").slice(1,3),16);}, one=async(b,t,css)=>(await load(b,css)).pages[0].elements.find(e=>e.type===t);
+  for(const [k,b,css,want] of [["white footer","<footer style='background:#fff;height:80px'>F</footer>","",w=>w>250],["footer without a color","<footer style='height:80px'>F</footer>","",w=>w>250],["dark footer","<footer style='background:#123456;height:80px'>F</footer>","",w=>w===0x12],["footer without a color on a dark page","<footer style='height:80px'>F</footer>","body{background:#123456}",w=>w===0x12]]){const e=await one(b,"footer",css); ok("import: "+k,!!e&&want(drawn(e)),e);}
+  let e=await one("<video style='background:#fff' width=300 height=200></video>","video"); ok("import: white video box",drawn(e)>250,e); e=await one("<video width=300 height=200></video>","video"); ok("import: video without a color keeps the default",drawn(e)===0x2b,e);
+  e=await one("<header style='background:#fff;height:200px'><h1>T</h1></header>","heading"); ok("import: white header stays white",!!e&&!(await els("<header style='background:#fff;height:200px'><h1>T</h1></header>")).some(x=>x.type!=="heading"&&drawn(x)<240),e);
+  e=await one("<p>a</p><hr><p>b</p>","divider"); ok("import: a plain rule can be seen",drawn(e)<220,e); e=await one("<hr style='border:0;border-top:2px solid #ff0000'>","divider"); ok("import: a rule has the color of its border",e.color==="#ff0000",e); e=await one("<hr style='border:0;height:2px;background:#00ff00'>","divider"); ok("import: a rule has the color of its background",e.color==="#00ff00",e);
+  e=await one("<select><option>One<option selected>Two</select>","select"); ok("import: the chosen option",e.text==="Two",e); e=await one("<select><option>One<option>Two</select>","select"); ok("import: the first option if none is chosen",e.text==="One",e);}
  // import while the Code view is open: a later Apply keeps the imported page
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, all=()=>project.pages.flatMap(p=>p.elements.map(e=>e.text)).join();
   freshProject(); migrate(); render(); addElement("button",50,50); setMode("code"); const start=JSON.stringify(project); res=await load("<p>Imported text</p>");

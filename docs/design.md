@@ -95,6 +95,8 @@ The only place for design decisions and the data model. **Read it before changin
 | 多个页面 | 长段落画成一行超大字；超过 12 层的内容无声消失 | `fitLabel()` 在框内换行（仅 webpage 页的 heading/text/link）；深度上限 40，超出进警告 |
 
   已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；超过 120 字的文字会截断；底图与渐变不导入。
+- **CSS 的生效条件**: `<link>` 与 `@import` 的 media、layer、supports 条件都保留（`inlineCss()`），`<style>` 里的 `@import` 同样处理；网络上的或缺失的样式表给出警告。CSS takes effect as in the page; what cannot be used is reported.
+- **白底的 footer / video**: 这两种类型的 `#ffffff` 表示"未选颜色"（画成深色默认），导入真正的白底时写 `#fefefe`。A white footer or video is imported as `#fefefe`, because `#ffffff` means "no color chosen" there.
 
 ## 画布与编辑 / Canvas and editing
 
