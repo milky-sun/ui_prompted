@@ -25,7 +25,7 @@
 
 ### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 72
 - origin: `found`
