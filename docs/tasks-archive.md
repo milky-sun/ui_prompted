@@ -327,3 +327,102 @@
 - acceptance: 組が交互に並ぶ設計と、枠・その子・間の要素の設計で、ui.json から描く順が分かり、順だけの変更で revision が変わり、差分に順が出る。木の順と同じときは何も増えない。examples の ui.json も今の形に合う。tests のテストで確かめ、node tests/run.mjs がすべて通る
 - SoT: agent_export.js
 - result 2026-12-26: commit 7a4e77b。描く順が木の順と違うページにだけ、名前の並び stacking を足した。順だけの変更で revision が変わり、差分の order に出る。guide に説明が 1 行増えた（examples の 3 件も更新、revision は同じ）。別の agent の判定で全項目を満たす、写しを壊して 5 通りとも赤。変更前に保存した基準と比べると、順が交互の設計では最初の 1 回だけ order が出る。node tests/run.mjs は失敗 0
+
+### T-000020 ⌘/Ctrl+Z の割り当てと、止める呼び出しの検査を、テストで守る
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 71
+- origin: `review`
+- body: T-000010 の判定で見つかった、テストの抜け。(1) visual 表示の ⌘/Ctrl+Z のキー割り当てを外しても全テストが通る。壊れると、消したページや要素を戻せなくなる（保存した project が失われる害につながる）。(2) alert/prompt/confirm の検査は正規表現で、window["confirm"](...) の形を拾わない
+- acceptance: visual 表示で keydown の ⌘/Ctrl+Z を送って戻ることをテストが確かめ、割り当てを外した写しでそのテストが赤になる。window["confirm"](...) の形を足した写しで検査が赤になる。node tests/run.mjs がすべて通る
+- SoT: tests/app.js
+- note 2026-12-26: 判定役が見つけたテストの穴: migrate() の補う名前が後ろのページと重なる場合、新しいページのボタンの名前の重複、空白だけのページ名、要素の追加・削除だけでは差分に order が出ないこと
+- result 2026-12-26: commit 3776f29 と、この commit の 1 語。visual 表示の ⌘/Ctrl+Z・Shift+Z・Y、確認ダイアログの呼び出しの各形、ページ名、並び順、復元の target のテストを足した。実装役が 7 通り、別の agent が 5 通り壊し、Shift+Z の大文字を除いて赤。それも直して赤を確かめた。残り: (0,confirm)(...) や文字列の連結で作った呼び出しは、検査に掛からない
+
+### T-000021 未適用の code の編集があるまま設計を変えて Apply すると、その変更が消える
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 72
+- origin: `found`
+- body: T-000013 で Import HTML の分は直した。Code 表示で未適用の編集があるときに、＋ New・Template・ページの削除や複製・JSON の Import・Clear を行い、その後 Apply すると、古い Code 欄の内容で全体が置き換わり、間の変更が警告なしに消える。⌘/Ctrl+Z で戻る
+- acceptance: 未適用の編集がある Code 表示で上の各操作を行い、その後 Apply しても、編集と操作の両方が残るか、操作の前に Apply か Discard を選ばせる。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+- result 2026-12-26: commit 4d9e082 と fe5822f。Code 以外から設計を変える操作は、先に未適用の編集を適用し、解析できなければ止める。Apply の後は開いていたページに留まる。Code 表示の裏で色が変わる経路も塞いだ。別の agent の 1 回目は不合格（同名ページで別のページを消した）、名前を一意にした後は満たす、3 通り壊して 3 通りとも赤。残り: 未適用の編集でページ名を別のページと同じ名前に変え、そのまま一覧で操作すると、名前を変えた側に当たる（⌘Z で戻る）。node tests/run.mjs は失敗 0
+
+### T-000025 JSON の Import が失敗しても元の project が上書きされ、成功しても元に戻せない
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 1
+- origin: `review`
+- body: T-000012 の見直しで再現。sketcher.js の #fileInput の処理は、中身を確かめる前に project を差し替え、snapshot() も呼ばない。elements の無いページを持つ JSON を読み込むと「Import failed」と出るが、壊れた project が localStorage に保存され、次の起動も失敗する見込み（起動の失敗は未確認）。Code 表示の未適用の編集も残り、Apply すると読み込んだ設計が古い設計で置き換わる。保存した project が失われる害なので、先に扱う
+- acceptance: 壊れた JSON を読み込んだ後、画面と localStorage の project が読み込む前と同じ。正しい JSON の読み込みは ⌘/Ctrl+Z で戻る。Code 表示に未適用の編集があっても、読み込んだ設計が Apply で消えない。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+- result 2026-12-26: commit 1d83199 と 4355b5d。読み込む file を先に検査し、描画か出力で失敗したら project・画面・undo と redo・未適用の Code の編集を元に戻す。成功した読み込みは ⌘Z で戻る。別の agent の 1 回目の判定は不合格（失敗する file でも編集だけが適用された）、直した後は満たす（不正な値の組合せ 448 件で問題 0 件、3 通り壊して 3 通りとも赤）。node tests/run.mjs は失敗 0
+
+### T-000026 取り込み以外で、Markdown の往復により失われるものを無くす
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 101
+- origin: `review`
+- body: T-000012 の見直しで再現。編集していない Code を Apply しただけでも起きる。(1) 同じ名前のページがあると、リンクが別のページに付け替わる。(2) 見出しだけを直してページ名を変えると、そのページへのリンクが消える。(3) include の不透明度が Markdown と ui.json に出ず、1 に戻る。(4) メモの改行と大きさが失われる。(5) color の無い古い見出しが白になる。案: 編集されていない Code の Apply では何もしない
+- acceptance: (1)〜(5) の入力で、往復の後も画面と同じ内容が残る。tests/app.js のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+- note 2026-12-26: 見直しの追加（手書きの Markdown だけ）: メモの行の字下げ、見出しの前の全角空白、Vibe Memos の見出しが 2 つあるとき、閉じ記号の後ろに文字があるときは、メモが読まれない
+- result 2026-12-26: commit c73467f。ページ名を必ず一意にし、見出しで改名したページへのリンクを追わせ、include の不透明度、メモの改行と大きさ、色の無い古いデータの既定色を残す。別の agent の判定で (1)〜(5) とも満たす、写しを 6 通り壊してすべて赤。旧版が書いた色なしの Markdown は、今までどおり白として読む（report-T-000015-1.md）。メモの全文が『(empty)』だと空になる。node tests/run.mjs は失敗 0
+
+### T-000027 Import HTML で、CSS の一部が元のページと違う効き方をする
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 102
+- origin: `review`
+- body: T-000012 の見直しで再現。docs/review-profile.md の害の種類には当たらないが、警告なしに結果が変わる。(1) media=print の stylesheet が通常の CSS として効く。(2) @import した CSS に $' があると置換が壊れる。(3) <style> の中の @import は、選んだ file にあっても使われず、警告も出ない。https の stylesheet も警告なしで外れる。(4) 白い底の footer・header・video が、既定の濃い色で描かれる
+- acceptance: (1)〜(3) は、元のページと同じ効き方になるか警告が出る。(4) は、白い底のまま描かれる。tests/import.js のテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+- note 2026-12-26: 見直し 2 回目の追加: 底色の無い <hr> が白い線（#ffffff）になり、#fafafa の画面でほぼ見えない。<select> は選択中の項目でなく先頭が入る
+- result 2026-12-26: commit 45a7bf1。link と @import の media・layer・supports を保ち、<style> の中の @import も使い、web 上や見つからない stylesheet は警告に出す。白い底の footer・video は #fefefe にして白く描く。hr は枠の色、select は選ばれた項目になる。別の agent の判定は 4 項目とも満たす（ブラウザの表示の色と比べ、壊すと赤）。端の書き方の残りは次の task に起票。node tests/run.mjs は失敗 0
+
+### T-000030 捨てたコードの編集が、JSON の Import や Redo の後も ⌘Z で戻り、Apply すると今の設計を置き換える
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 5
+- origin: `review`
+- body: run の終わりの見直し（T-000010、コードだけ）が再現。codeDiscarded を snapshot()・flushEditSnap()・Code 欄の入力でしか捨てていない。(1) コードを編集して捨てる → 別の JSON を Import → ⌘Z → Apply で、読み込んだ project が前の設計に置き換わる。(2) 要素を足す → ⌘Z → コードを編集して捨てる → ⌘⇧Z → ⌘Z → Apply で、戻した要素が消える。どちらも Visual の ⌘Z で戻せるが、再読み込みの後は戻せない。(1) は T-000025 と同じ場所。flushEditSnap() の行を消しても赤くなるテストが無い
+- acceptance: (1)(2) の操作で、⌘Z が前の設計のコードを出さない。flushEditSnap() の経路も含めてテストで確かめ、node tests/run.mjs がすべて通る
+- SoT: sketcher.js
+- result 2026-12-26: commit d1f78ee。捨てた編集に、その時の設計（designKey）を添えて持ち、設計が同じ間だけ ⌘Z で戻す。別の agent の判定で満たす、写しを 4 通り壊して 3 通りが赤（target だけの変更は、テストで守られていない）。node tests/run.mjs は失敗 0
+
+### T-000031 テストの実行が、ページが固まると終わらず、途中で止めると一時 folder が残る
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 60
+- origin: `review`
+- body: 判定役と見直し役の 2 人が、tests/run.mjs が返らない場面に当たった（1 回は製品のコードを壊した写し、1 回は壊していない写しで原因不明。再実行では通った）。send() に時間制限が無いためと推定（未確認）。止めた後、一時 folder の ui_prompted-test-* が残る
+- acceptance: 固まったページがあっても 1 分以内に失敗として終わり、途中で止めたとき（SIGINT・SIGTERM）も一時 folder が残らないことを、写しで確かめる
+- SoT: tests/run.mjs
+- result 2026-12-26: commit 3b59dd3 と e7ee77b。待ちは全体で 50 秒まで（TEST_LIMIT で変えられる）。SIGINT・SIGTERM・SIGHUP で browser と MCP server を止め、一時 folder を消す。別の agent の 1 回目は不合格（folder を作ってから受け口を登録するまでの隙間）、直した後は満たす: 信号 368 回と固まったページ 4 通りで、残った folder と process は 0
+
+### T-000032 複数の出力を比べるテストは、判定に出す前に出力ごとに 1 回壊して確かめると、テストの決まりに書く
+
+- status: `done`
+- archived: 2026-12-26
+- blockedBy: `—`
+- order: 70
+- origin: `review`
+- body: 振り返りの 3 番。T-000012 の判定が 4 回かかった。実装役が、前後の一致だけを見るテストを『確かめた』と考えていた。壊して試せば最初の 1 回で分かった
+- acceptance: テストの書き方を決めている文書に 1〜2 行で入り、ほかの文書と矛盾しない
+- SoT: CLAUDE.md
+- result 2026-12-26: commit e0094df。docs/design.md のテストの節に 1 項目で入れた（CLAUDE.md の変更は user の裁定が要るため、design.md にした）。別の agent の判定は満たす。指摘された重複 1 項目を削り、docs/README.md の索引に足した
