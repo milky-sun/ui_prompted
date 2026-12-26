@@ -58,7 +58,7 @@
 
 ### T-000037 Code 表示で、読み取れなかった部分が、成功の表示のまま消える
 
-- status: `open`
+- status: `doing`
 - blockedBy: `—`
 - order: 20
 - parent: `T-000035`
