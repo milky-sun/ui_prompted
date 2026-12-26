@@ -47,7 +47,10 @@ try{
  // no blocking dialogs: new page, clear, unapplied code, regenerate
  {const click=q=>document.querySelector(q).click(), menu=()=>[...document.querySelectorAll(".popmenu button")], key=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"z",ctrlKey:true,bubbles:true}));
   const src=u=>{const x=new XMLHttpRequest();x.open("GET",u,false);x.send();return x.responseText;};
-  const code=["sketcher.js","agent_export.js","agent_diff.js","html_import.js",location.href].map(u=>[u.split("/").pop(),(src(u).match(/\b(alert|prompt|confirm)\s*\(/g)||[]).length]);
+  // a call by name, or the function taken from an object by a string or by its name / 直接调用，或经由对象取得
+  const blocking=t=>(t.match(/\b(alert|prompt|confirm)\s*(\?\.\s*)?\(|\[\s*["'`](alert|prompt|confirm)["'`]\s*\]|\b(window|self|globalThis|top|parent)\s*\??\.\s*(alert|prompt|confirm)\b/g)||[]).length;
+  ok("the check for blocking calls sees every form",["alert(1)","confirm ('x')",'window["confirm"]("x")',"window['prompt']('x')","globalThis[`alert`](1)","const c=window.confirm; c()","window?.alert?.(1)"].every(t=>blocking(t)>0)&&["confirmed(1)","el.prompted=1",'x["alerts"]','// "confirm" in a text'].every(t=>blocking(t)===0));
+  const code=["sketcher.js","agent_export.js","agent_diff.js","html_import.js",location.href].map(u=>[u.split("/").pop(),blocking(src(u))]);
   ok("no alert/prompt/confirm in the pages and scripts",code.every(c=>c[1]===0)&&src("sketcher.js").length>1000,code);
   freshProject(); migrate(); render(); addElement("button",50,50); const one=JSON.stringify(project);
   click('[data-act="newpage"]'); let inp=document.querySelector("#pageList input.page-rename");
@@ -108,6 +111,19 @@ try{
    start(); ops["agent edits"][0](); const col=project.pages[1].elements[0].color, bar=$("#fillColor"); bar.value="#ff0000"; bar.dispatchEvent(new Event("input",{bubbles:true})); ok(T+"the Style color changes nothing behind the code",project.pages[1].elements[0].color===col&&codeArea.value===buildMarkdown(),project.pages[1].elements[0].color);
    start(); project.pages[1].name="Home"; migrate(); render(); edit(); row(1); pick("Delete"); ok(T+"of two pages that had the same name the right one is deleted",pages()==="Home"&&texts()==="Edited",[pages(),texts()]);
    start(); $("#cApply").click(); ok("Apply stays on the open page",activePage().name==="Second",activePage().name); codeDirty=false; setMode("visual");}
+  // the keys for undo and redo in the visual view
+  {const press=(k,o)=>document.dispatchEvent(new KeyboardEvent("keydown",Object.assign({key:k,bubbles:true,cancelable:true},o))), n=()=>activePage().elements.length, start=()=>{codeDiscarded=null; codeDirty=false; freshProject(); migrate(); setMode("visual"); undoStack.length=redoStack.length=0; if(document.activeElement) document.activeElement.blur(); addElement("button",50,50);};
+   for(const [name,mod] of [["ctrl",{ctrlKey:true}],["cmd",{metaKey:true}]]){
+    start(); press("z",mod); ok(`keys: ${name}+Z undoes`,n()===0,n()); press("z",{...mod,shiftKey:true}); ok(`keys: ${name}+Shift+Z redoes`,n()===1,n()); press("z",mod); press("y",mod); ok(`keys: ${name}+Y redoes`,n()===1,n());}
+   start(); const p=createPage("Gone"); migrate(); render(); deletePage(p); press("z",{ctrlKey:true}); ok("keys: a deleted page comes back",project.pages.length===2,project.pages.length);
+   start(); press("z",{}); ok("keys: Z alone does nothing",n()===1); setMode("preview"); press("z",{ctrlKey:true}); ok("keys: no undo in the preview",n()===1); setMode("visual"); setSel("el",[activePage().elements[0].id]); render(); document.querySelector("#pText").focus(); press("z",{ctrlKey:true}); ok("keys: in a text field undo is left to the field",n()===1); document.activeElement.blur();}
+  // names of pages: taken names that come later, two new pages, names of spaces only
+  {project={pages:[{id:"p1",name:" ",elements:[]},{id:"p2",name:"Page 1",elements:[]},{id:"p3",name:"\t",elements:[]},{id:"p4",name:"Page 3",elements:[]}],activePageId:"p1",seq:9}; migrate(); const names=project.pages.map(p=>p.name); ok("names given to unnamed pages avoid the ones that come later",new Set(names).size===4&&names[1]==="Page 1"&&names[3]==="Page 3"&&names.every(x=>x.trim()),names);
+   freshProject(); createPage("Page 3"); migrate(); render(); click('[data-act="newpage"]'); click('[data-act="newpage"]'); ok("new pages avoid names that are taken",new Set(project.pages.map(p=>p.name)).size===4,project.pages.map(p=>p.name)); renamingPageId=null; render();}
+  // only a change of the order is told as a change of the order; the target counts as part of the design
+  {freshProject(); migrate(); setMode("visual"); for(let i=0;i<3;i++) addElement("button",50+i*200,50); const a=buildAgentExport(); addElement("text",9,300); const b=buildAgentExport(), added=AgentDiff.diff(a,b), gone=AgentDiff.diff(b,a); ok("adding or removing an element is not a new order",!added.unchanged&&!gone.unchanged&&!added.changedPages[0].order&&!gone.changedPages[0].order,[added,gone]);
+   const E=activePage().elements; E.push(E.shift()); ok("a new order is told",!!AgentDiff.diff(b,buildAgentExport()).changedPages[0].order);
+   freshProject(); migrate(); setMode("code"); type(codeArea.value+" x"); discardCode(); project.target="Elsewhere"; ok("discarded code does not come back for another target",!canRestoreCode()); codeDiscarded=null; setMode("visual");}
   ok("no dialog was opened",dialogs===0,dialogs);}
  // JSON import: a file that cannot be used changes nothing; one that can is undone by undo and survives Apply
  {const type=t=>{codeArea.value=t;codeArea.dispatchEvent(new Event("input",{bubbles:true}));}, said=()=>document.querySelector("#toast").textContent;
