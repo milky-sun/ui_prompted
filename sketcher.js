@@ -1569,18 +1569,20 @@ function importProject(data) {
     if (!obj(p) || !Array.isArray(p.elements) || !p.elements.every(e => obj(e) && typeof e.type === "string" && e.type)) throw new Error("a page without a list of elements");
     if (p.memos != null && !(Array.isArray(p.memos) && p.memos.every(obj))) throw new Error("memos are not a list");
   });
+  const before = JSON.stringify(project), undos = undoStack.slice(), redos = redoStack.slice(), edits = codeDirty ? codeArea.value : null;
   if (!settleCode()) return;
-  const before = JSON.stringify(project), undos = undoStack.slice(), redos = redoStack.slice();
   snapshot();
   try {
     project = data;
     repairIds(project);
     migrate();
     if (!project.pages.some(p => p.id === project.activePageId)) project.activePageId = (project.pages.find(p => p.isHome) || project.pages[0]).id;
+    buildMarkdown();        // values that can be drawn but not written / 能画但写不出的值
     clearSel(); render();
   } catch (err) {
-    undoStack.splice(0, undoStack.length, ...undos); redoStack.push(...redos);
+    undoStack.splice(0, undoStack.length, ...undos); redoStack.splice(0, redoStack.length, ...redos);
     project = JSON.parse(before); clearSel(); render();
+    if (edits !== null) { codeArea.value = edits; updateHighlight(); codeDirty = true; }   // they were applied above / 上面已应用，改回未应用
     throw err;
   }
   toast("Imported — ⌘/Ctrl+Z to undo");
