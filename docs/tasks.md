@@ -27,7 +27,7 @@
 
 ### T-000034 Import HTML で、まれな書き方の CSS が警告なしで効かない。白い footer の文字が薄い
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 80
 - origin: `review`
@@ -35,6 +35,7 @@
 - acceptance: (a)〜(h) は、ブラウザと同じ結果になるか警告が出る。白い footer の文字が読める濃さで描かれる。tests/import.js で確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
 - note 2026-12-26: round-review（2026-12-26）でも (d) と (g) を再現。(g) は @import だけでなく link でも起きる: site/b/index.html を選んでも site/a/style.css を使う。原因は resolveRef と buildFileMap が参照元の folder を見ないこと。「最も短いパスを優先」を無効にしても、今のテストは全部通る
+- result 2026-12-26: Forms (a) to (h) act as in a browser or are told, references follow folders, footer text can be read; judged met
 
 ### T-000035 round-review（2026-12-26、code-only）で見つかった害を直す
 
@@ -60,7 +61,7 @@
 
 ### T-000037 Code 表示で、読み取れなかった部分が、成功の表示のまま消える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 20
 - parent: `T-000035`
@@ -68,6 +69,7 @@
 - body: parseMarkdown・parseScreen・parseEl が、読み取れない所を黙って捨てる。例: 閉じの ``` を消す・```xml を ``` に変えると要素が 0 件。`## Two` を `##Two` にするとページごと消える。<card> の中の <text>、<text>文字</text>、<group> の中の <group> の中身、2 つ続くコメントの 1 つ目が消える。x="auto" や opacity="x" は NaN になり、保存では null になる。settleCode が自動で適用するので、Apply を押さなくても起きる
 - acceptance: 例のどれも、取り込まれるか、行の分かるエラーになって設計が変わらない。数でない座標は保存されない。node tests/run.mjs がすべて通る
 - SoT: sketcher.js
+- result 2026-12-26: What Apply cannot read is told with its line, coordinates are numbers in the code view and in the property panel; judged met
 
 ### T-000038 同じ id が 2 つある JSON、id が数値の JSON を取り込むと、削除で両方消え、選べない要素ができる
 
@@ -152,7 +154,7 @@
 
 ### T-000045 Undo の後に貼り付けると、リンクが別の page を指すか消える
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 121
 - parent: `T-000035`
@@ -160,6 +162,7 @@
 - body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
 - acceptance: page の id で探し、Undo の後も元の page を指す。tests で確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: Pasted links use the page id within one origin, undo and redo included; judged met
 
 ### T-000046 透明な body の直下に文字があると、page 全体が取り込まれない
 
@@ -174,7 +177,7 @@
 
 ### T-000047 body の直下に文字があると、並んだリンクが 1 つの文字に潰れる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 123
 - parent: `T-000035`
@@ -182,6 +185,7 @@
 - body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
 - acceptance: リンクが 1 つずつ行き先つきで残る。tests で確かめ、node tests/run.mjs がすべて通る
 - SoT: html_import.js
+- result 2026-12-26: Links, controls and lines directly in the body stay apart; judged met
 
 ### T-000048 親の文字色が透明だと、見えている子の文字が消える
 
@@ -196,13 +200,25 @@
 
 ### T-000049 contenteditable=inherit の本文が (value) に置き換わる
 
-- status: `doing`
+- status: `done`
 - blockedBy: `—`
 - order: 125
 - parent: `T-000035`
 - origin: `review`
 - body: T-000035 の見直しで見つけた、今回の修正による後戻り。c6cbb65 では起きない
 - acceptance: 見出しと本文が残り、編集できる欄は隠れたまま。tests で確かめ、node tests/run.mjs がすべて通る
+- SoT: html_import.js
+- result 2026-12-26: Only real contenteditable values count as an editor; judged met
+
+### T-000050 Import HTML に残る、まれな書き方の食い違いを直す
+
+- status: `open`
+- blockedBy: `—`
+- order: 110
+- origin: `found`
+- body: T-000034・042・045〜049 の判定役が、受入条件の外で見つけた。どれも警告が出ない。(1) <base href> を無視し、同じ名前の別の file を使うことがある。(2) media=print の stylesheet を onload の setAttribute・removeAttribute で効かせる書き方を取り込まない。rel=preload に media=print が付くと、逆に取り込む。(3) @import の後の @layer 名の後や、知らない @規則の後の @import の扱いがブラウザと違う。(4) 文の中や span の中のリンクの行き先が消え、文だけが残る。(5) 透明度 0 の body の直下の文字が落ちる。(6) body の直下で <br> で分けた短い行が 1 行にまとまる
+- acceptance: 6 つとも、ブラウザと同じになるか、警告が出るか、design.md の Known limits に理由がある。tests/import.js で確かめ、node tests/run.mjs がすべて通る
+- hold: `next-run`
 - SoT: html_import.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
