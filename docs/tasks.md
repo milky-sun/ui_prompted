@@ -128,4 +128,26 @@
 - acceptance: 3 つとも、元のページと同じ色・文字になるか警告が出る。node tests/run.mjs がすべて通る
 - SoT: html_import.js
 
+### T-000043 キャンバスの要素を実際のダブルクリックで編集できるかを確かめる
+
+- status: `open`
+- blockedBy: `—`
+- order: 90
+- origin: `found`
+- body: T-000039 の判定役が、headless Chrome に実際のマウス入力（CDP）を送ると、キャンバスの要素をダブルクリックしても文字の編集欄が開かないことを見つけた。dblclick の event を直接送ると開く。pointer capture と再描画を別々に止めても同じで、原因は不明。headless だけの現象かもしれない
+- acceptance: 普通の画面の Chrome で、両方のページの要素をダブルクリックして編集欄が開く。開かないなら直し、実際のマウス入力で確かめるテストがある
+- hold: `next-run`
+- SoT: sketcher.js
+
+### T-000044 リンク・型の既定色・取り込みに残る小さな食い違いを直す
+
+- status: `open`
+- blockedBy: `—`
+- order: 100
+- origin: `found`
+- body: T-000039・041 の判定役が、受入条件の外で見つけた。(1) コピーの後に page の名前を入れ替えて Apply し、貼り付けると、リンクが同じ名前になった別の page を黙って指す。(2) 色を大文字の #FFFFFF で書くと、header・footer・sidebar・section・video・topbar は白く描かれるのに、出力には色が書かれない（colorChosen は小文字だけを見る）。(3) 白い fab は白い文字が見えない。(4) 文字・fab などの透明度は、注釈やリンクの印も薄くする。(5) 編集欄で入力してから Esc を押すと、何も変わらない undo が 1 段残る
+- acceptance: 5 つとも、直すか、そのままにする理由が docs/design.md にある。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: sketcher.js
+
 ## Finished (swept to tasks-archive.md at the start of the next session)
