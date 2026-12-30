@@ -706,7 +706,9 @@ window.APP_CONFIG = {
       draw(g, el) {
         const rr = Math.min(el.w, el.h) / 2;
         circle(g, el.w / 2, el.h / 2, rr, el.color || "#5b9dff", "none");
-        label(g, el.w / 2, el.h / 2 + 8, el.text || "＋", "#fff", rr, "middle", 600);
+        // white as usual, dark only where white could not be seen / 通常为白色，只有看不清时才用深色
+        const pale = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(el.color || "") && 1.05 / luminance(el.color, 1) < 1.6;
+        label(g, el.w / 2, el.h / 2 + 8, el.text || "＋", pale ? "#1d2330" : "#ffffff", rr, "middle", 600);
       },
     },
   },
@@ -1396,6 +1398,8 @@ function migrate() {
     // no color in old data: it is drawn in the default of its type, so the exports must say that one
     // 旧数据没有颜色时按类型默认色绘制，导出也要写同一颜色
     (p.elements || []).forEach(e => { if (!e.color && (TYPES[e.type] || {}).color) e.color = TYPES[e.type].color; });
+    // one way of writing a color, because white is compared with "#ffffff" / 颜色统一为小写，因为白色按 "#ffffff" 比较
+    (p.elements || []).forEach(e => { if (typeof e.color === "string") e.color = e.color.toLowerCase(); });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
   });
@@ -1688,7 +1692,12 @@ function drawShapes(g, el, depth) {
   const t = TYPES[el.type];
   if (t && t.draw) {
     // types without a box of their own fade as a whole / 没有底框的类型整体变淡
-    if (t.fade && el.opacity != null && el.opacity !== 1) g.setAttribute("opacity", el.opacity);
+    // in a group of their own: the signs that buildElement adds stay clear / 放在单独的组里，注释、链接等标记不变淡
+    if (t.fade && el.opacity != null && el.opacity !== 1) {
+      const s = document.createElementNS(SVGNS, "g");
+      s.setAttribute("opacity", el.opacity);
+      g.appendChild(s); g = s;
+    }
     t.draw(g, el);
   } else {
     // unknown type (e.g. md from another platform pasted into Code view) / 未知类型兜底
@@ -1716,17 +1725,17 @@ function buildMemo(m) {
 // color for a text drawn on the element's own fill: the usual color, or white where white is easier to read
 // (a dark fill). The fill is taken as painted over white, like everywhere else.
 // 画在元素自身底色上的文字颜色：默认用 color；底色较深、白色更易读时用白色。半透明底按白底计算。
+function luminance(hex, a) {       // relative luminance (WCAG) over white, + 0.05 / 白底上的相对亮度
+  const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, "$&$&") : hex;
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+}
 function ink(el, color) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(el.color || "");
   if (!m) return color;
   const op = el.opacity != null ? el.opacity : 1;
-  const lum = (hex, a) => {        // relative luminance (WCAG) / 相对亮度
-    const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, "$&$&") : hex;
-    const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)) / 255)
-      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  const fill = lum(m[0], op), own = lum(color, 1);
+  const fill = luminance(m[0], op), own = luminance(color, 1);
   return 1.05 / fill > Math.max(fill, own) / Math.min(fill, own) ? "#ffffff" : color;
 }
 
@@ -2077,17 +2086,28 @@ function cloneInto(srcEls, offset) {
 function copySel() {
   if (selection.kind === "el" && selection.ids.length) {
     clipboard = selObjs().map(o => JSON.parse(JSON.stringify(o)));
-    clipboardOf = { origin, names: new Map(project.pages.map(p => [p.id, p.name])) };
+    clipboardOf = { names: new Map(project.pages.map(p => [p.id, p.name])), at: new Map([[origin, new Map(project.pages.map(p => [p.id, p.id]))]]) };
     toast(`Copied ${clipboard.length}`);
   }
 }
-// Ids hold only within one project object: Apply, undo and import make a new one and may give an id to another page.
-// Then links are found again by the name of the page. 编号只在同一个 project 对象内有效：Apply、撤销、导入会换成新的，此时按页名重新找链接目标
+// Page ids hold only within one origin (see newOrigin). clipboardOf.at tells, for each origin the copy was followed to, which
+// page a copied id is now: Apply carries it on. In any other design links are found by the name of the page.
+// 页面编号只在同一来源内有效。clipboardOf.at 记录复制时的编号在各来源中对应的页面，Apply 时延续；其他设计中按页名查找
 let clipboardOf = null;
+function carryClipboard(before, from, pageOf) {
+  const at = clipboardOf && clipboardOf.at.get(from);
+  if (!at) return;
+  const now = new Map();
+  at.forEach((id, copied) => {
+    const was = before.pages.find(p => p.id === id), page = was && pageOf(was.name);
+    if (page) now.set(copied, page.id);
+  });
+  clipboardOf.at.set(origin, now);
+}
 function pasteSel() {
   if (!clipboard.length) return;
   const lost = new Set(), pageFor = (id) => {
-    const name = clipboardOf.names.get(id), p = project.pages.find(q => clipboardOf.origin === origin ? q.id === id : q.name === name);
+    const at = clipboardOf.at.get(origin), name = clipboardOf.names.get(id), p = project.pages.find(q => at ? q.id === at.get(id) : q.name === name);
     if (!p && name !== undefined) lost.add(name);
     return p ? p.id : null;
   };
@@ -2312,7 +2332,18 @@ function groupMates(id) {
   return [id];
 }
 
+// The element an event is meant for. While the canvas holds the pointer it is the target itself; then look at what lies
+// under the pointer. 事件所指的元素。画布捕获指针时，事件目标是画布本身，此时改为查看指针下方
+function elementOf(e) {
+  const hit = [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest(".el, .memo-card")).find(Boolean);
+  return hit && hit.dataset.kind === "el" ? activePage().elements.find(x => x.id === hit.dataset.id) : undefined;
+}
+
+let press = null;     // the last press: where, how far it moved, on which element, and the element of the press before / 最近一次按下
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;         // the right button only opens the menu / 右键只打开菜单
+  const pressed = elementOf(e);
+  press = { x: e.clientX, y: e.clientY, far: 0, id: pressed && pressed.id, before: press && press.id };
   if (mode !== "visual") {
     if (mode === "preview") {
       const g = e.target.closest(".el");
@@ -2365,6 +2396,7 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (press) press.far = Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y));
   const scale = canvas.getBoundingClientRect().width / cw();
   if (band) {
     const pt = clientToSvg(e.clientX, e.clientY);
@@ -2458,12 +2490,15 @@ function drawGuide(gd) {
 }
 
 // double-click an element to edit its text inline / 双击元素直接编辑文本
-canvas.addEventListener("dblclick", (e) => {
-  if (mode !== "visual") return;
-  const g = e.target.closest(".el");
-  if (!g) return;
-  const el = activePage().elements.find(x => x.id === g.dataset.id);
+// Not by "dblclick": pointerdown draws the elements anew, and for a pressed node that is gone the browser sends neither click
+// nor dblclick. mouseup still counts the clicks. 不能用 dblclick：pointerdown 会重绘元素，被按下的节点消失后浏览器不再发送 click 和 dblclick；mouseup 仍带有点击次数
+canvas.addEventListener("mouseup", (e) => {
+  if (mode !== "visual" || e.button !== 0 || e.detail !== 2 || e.shiftKey) return;
+  const el = elementOf(e);
   if (!el || el.type === "include") return;
+  // the count is 2 also when the second press became a drag or a frame; a trembling hand is no drag
+  // 第二次按下变成拖动或框选时次数也是 2；轻微抖动不算拖动
+  if (!press || press.far > 4 || press.id !== el.id || press.before !== el.id) return;
   setSel("el", [el.id]); renderCanvas(); renderProps();
   editTextInline(el);
 });
@@ -2471,10 +2506,10 @@ canvas.addEventListener("dblclick", (e) => {
 // right-click an element → context menu (reuses the popup menu) / 右键元素 → 上下文菜单
 canvas.addEventListener("contextmenu", (e) => {
   if (mode !== "visual") return;
-  const g = e.target.closest(".el");
-  if (!g) return;
+  const el = elementOf(e);
+  if (!el) return;
   e.preventDefault();
-  const id = g.dataset.id;
+  const id = el.id;
   if (!(selection.kind === "el" && isSel(id))) { setSel("el", groupMates(id)); renderCanvas(); renderProps(); }
   openPopmenu(e.clientX, e.clientY, [
     { label: "Copy", action: copySel },
@@ -2497,24 +2532,30 @@ function editTextInline(el) {
   const many = /\n/.test(el.text || ""), inp = document.createElement(many ? "textarea" : "input");
   if (many) inp.rows = Math.min(8, el.text.split("\n").length + 1); else inp.type = "text";
   inp.value = el.text || ""; inp.className = "inline-edit";
-  inp.style.left = (r.left + el.x * scale) + "px";
-  inp.style.top  = (r.top + el.y * scale) + "px";
+  // over the element, but inside the window / 位于元素上方，但不超出窗口
+  inp.style.left = clamp(r.left + el.x * scale, 4, Math.max(4, window.innerWidth - 80)) + "px";
+  inp.style.top  = clamp(r.top + el.y * scale, 4, Math.max(4, window.innerHeight - 40)) + "px";
   inp.style.width = Math.max(60, el.w * scale) + "px";
   document.body.appendChild(inp);
   inlineEditor = inp;
   inp.focus(); inp.select();
   const orig = el.text || "", shown = inp.value;
-  editSnap = JSON.stringify(project);   // pre-edit state; pushed on first change
+  editSnap = stateNow();                // pre-edit state; pushed on first change
+  const undos = undoStack.slice(), redos = redoStack.slice();
   let done = false;
   const commit = (keep) => {
     if (done) return; done = true;
     el.text = keep && inp.value !== shown ? inp.value : orig;   // Escape restores original / Esc 还原
-    if (el.text === orig) editSnap = null;     // no change kept → discard pending snapshot
+    if (el.text === orig) {                    // no change kept → no step to undo / 没有改动就不留撤销步骤
+      editSnap = null;
+      undoStack.splice(0, Infinity, ...undos); redoStack.splice(0, Infinity, ...redos);
+    }
     save();
     inp.remove(); inlineEditor = null; renderCanvas(); renderProps();
   };
   inp.addEventListener("keydown", (ev) => {
     ev.stopPropagation();
+    if (ev.isComposing || ev.keyCode === 229) return;       // the input method takes this key / 该按键由输入法处理
     if (ev.key === "Enter" && !(many && ev.shiftKey)) { ev.preventDefault(); commit(true); }
     else if (ev.key === "Escape") { ev.preventDefault(); commit(false); }
   });
@@ -2929,7 +2970,8 @@ function buildMarkdown() {
 // Nothing disappears in silence. What looks like a part of the design but cannot be read is an error with its line,
 // and the design stays as it is; anything else that is not taken in is added to `lost`, which the user gets to see.
 // 不能悄悄丢失内容：像是设计的一部分却读不懂 → 带行号的错误，设计不变；其余没有采用的内容记入 lost，显示给用户。
-function parseMarkdown(md, lost = []) {
+// found.page(name) = the page that a link with this name goes to, by the rules for edited headings / 按该名字的链接所指的页面
+function parseMarkdown(md, lost = [], found = {}) {
   const miss = (n, what) => lost.push(`line ${n}: ${cutText(what.trim(), 80)}`);
   md = md.replace(/\r\n?/g, "\n");
   const proj = { pages: [], activePageId: null, seq: 0 };
@@ -2995,6 +3037,7 @@ function parseMarkdown(md, lost = []) {
   proj.pages.forEach((p, i) => { if (!p.name.trim()) p.name = freePageName(proj.pages, i + 1); });   // when all other names are known
   const old = p => written.get(p) || p.name;
   const byName = (nm) => proj.pages.find(p => p.name === nm && old(p) === nm) || proj.pages.find(p => old(p) === nm) || proj.pages.find(p => p.name === nm);
+  found.page = byName;
   // "?" is written for a page that is gone / 页面已不存在时写的是 "?"
   const pageFor = (name, line, attr) => { const p = byName(name); if (!p && name !== "?") miss(line, `${attr}="${name}" (no such page)`); return p ? p.id : null; };
   linkFix.forEach(({ el, name, line }) => { el.linkTo = pageFor(name, line, "link"); });
@@ -3139,10 +3182,11 @@ function showNotes(id, title, list) {
 let codeError = "";        // why the last Apply failed / 上次 Apply 失败的原因
 function applyCode() {
   try {
-    const lost = [], proj = parseMarkdown(codeArea.value, lost), shown = activePage().name;
+    const lost = [], found = {}, proj = parseMarkdown(codeArea.value, lost, found), shown = activePage().name, before = project, from = origin;
     snapshot();
     project = proj; newOrigin();
     migrate();              // fill defaults on the new project / 为新项目补默认值
+    carryClipboard(before, from, found.page);
     const same = project.pages.find(p => p.name === shown);
     if (same) project.activePageId = same.id;       // stay on the page that was open / 停留在原来打开的页面
     clearSel(); codeDirty = false;
@@ -3562,9 +3606,12 @@ function applyAgentEdits(data) {
     Object.entries(ed.set).forEach(([k, v]) => {
       if (el.type === "include" && k !== "box" && k !== "intent" && k !== "constraint") { skipped.push(`${where}.${k}: not available for include`); return; }
       const cur = AgentDiff.valueOf(node, k);
+      if (k === "color" && typeof v === "string") v = v.toLowerCase();         // as in migrate()
       const want = k === "box" ? Object.assign({}, cur, v) : v;
       if (AgentDiff.same(cur, want)) return;                                  // already so / 已是该值
-      if (!AgentDiff.same(cur, (ed.was || {})[k])) { skipped.push(`${where}.${k}: changed here since the export`); return; }
+      let was = (ed.was || {})[k];
+      if (k === "color" && typeof was === "string") was = was.toLowerCase();
+      if (!AgentDiff.same(cur, was)) { skipped.push(`${where}.${k}: changed here since the export`); return; }
       todo.push({ page, el, k, v });
     });
   });

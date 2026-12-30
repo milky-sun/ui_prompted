@@ -56,7 +56,7 @@ The only place for design decisions and the data model. **Read it before changin
 - **输出**: Markdown 容器 + XML 风结构 + Vibe Memos + Links。
 - **不用控制注释**: `target` 与入口写成**可读平文行**：`> Target: X` 和 `> Entry point (first screen shown on app launch): \`Name\``，解析器从这两行读取（仍能读旧导出的 `[TARGET:]/[HOME:]`）。
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
-- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题，此时按 `<screen name>` 旧名写的链接仍指向该页。链接按页名解析，所以页名不能重复：`migrate()` 与改名都用 `uniquePageTitle()` 补上 ` (2)`。Page names are unique; links follow a page renamed in its heading. 粘贴时：编号来源相同（含撤销、重做）按页面 id，Apply 或导入之后按页名。Pasted links use the page id within one origin (undo and redo included), and the page name after Apply or Import. 因此同一来源内用过的编号不再使用，撤销之后也一样（`nextId()` 的 `issued`）。So a number once given is never given again within its origin, not even after an undo.
+- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题，此时按 `<screen name>` 旧名写的链接仍指向该页。链接按页名解析，所以页名不能重复：`migrate()` 与改名都用 `uniquePageTitle()` 补上 ` (2)`。Page names are unique; links follow a page renamed in its heading. 粘贴时：编号来源相同（含撤销、重做）按页面 id，Apply 时把复制的编号对应到新的页面（`carryClipboard()`，按"标题改过后链接仍指向该页"的规则），导入之后按页名。Pasted links use the page id within one origin (undo and redo included); Apply carries the copied ids on to the new pages, and after Import the page name counts. 因此同一来源内用过的编号不再使用，撤销之后也一样（`nextId()` 的 `issued`）。So a number once given is never given again within its origin, not even after an undo.
 - **备忘 memos**: `- `@(x,y)` 文字`；大小不是默认的 180×70 时写 `@(x,y,w,h)`；多行文字的后续行缩进四个空格（`emitMemo()` / `parseMemos()`）。Further lines of a memo are indented by four spaces.
   `<screen name>` holds the exact name; the heading is its one-line form and wins only when it was edited by hand.
 - **XML 转义**: `esc()` 转义 `& < > "`，换行（含 U+2028/2029）和制表符写成 `&#10;` 等：文字绝不能让 Markdown 另起一行；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
@@ -125,6 +125,10 @@ The only place for design decisions and the data model. **Read it before changin
 - **渲染**: SVG。元素层 `#elLayer` / 备忘层 `#memoLayer`（可折叠）/ 选中层 `#overlay`。
 - **画面与输出一致 color and opacity**: 每种类型都必须画出 `el.color` 与 `el.opacity`，因为 Markdown 和 `ui.json` 会写出它们。没有底框的类型（文字、图标、radio、fab）设 `fade: true`，整体变淡。`tests/app.js` 对所有类型检查"画出 = 写出"。
   Every type draws its color and opacity, because the outputs state them. The test covers every type.
+- **双击与右键 / Double click and right click**: 画布在 `pointerdown` 时捕获指针并重绘元素，被按下的节点消失后浏览器不发送 `click` / `dblclick`。所以双击用 `mouseup` 的 `detail === 2`（第二次按下变成拖动时也是 2，要用 `press` 排除），事件所指的元素用 `elementOf(e)` 查找。合成事件看不出这个问题，要用真实鼠标输入测试（`tests/run.mjs` 的 `alone()`）。
+  The browser sends no click or dblclick for a node that was redrawn while pressed: use the count of `mouseup` and `elementOf(e)`, and test with real mouse input.
+- **颜色写法**: `migrate()` 把颜色统一为小写，因为白色按 `"#ffffff"` 比较。Colors are kept in small letters.
+- **透明度 fade**: `fade` 的类型画在单独的组里变淡；注释、链接、固定等标记不受影响。The signs on an element do not fade with it.
 - **底色上的文字颜色 text on a fill**: 画在 `el.color` 上的文字一律经 `ink(el, 默认色)`：白色比默认色更易读（深色底）时用白色，否则不变。PNG 走同一段绘制代码。新类型也要这样写（`tests/app.js` 会检查所有类型）。
   Text drawn on the element's own fill goes through `ink(el, usual color)`: white where white is easier to read, unchanged otherwise. The test covers every type.
 - **画面尺寸 canvas size**: 每页独立 `canvasW/canvasH`，预设见 `CANVAS_PRESETS`，与 `<screen width height>` 联动。

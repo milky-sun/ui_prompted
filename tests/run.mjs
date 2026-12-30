@@ -52,7 +52,7 @@ async function withTab(key, use) {
     const s = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => s.onopen = r);
     let n = 0; const wait = new Map(), seen = []; s.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else seen.push(m); };
     const send = (method, params) => new Promise(r => { wait.set(++n, r); s.send(JSON.stringify({ id: n, method, params })); });
-    const value = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.result?.value;
+    const value = async (expression) => { const r = (await send("Runtime.evaluate", { expression, returnByValue: true })).result; if (r?.exceptionDetails) throw new Error(expression.slice(0, 100) + ": " + r.exceptionDetails.exception?.description); return r?.result?.value; };
     try { return await use(send, value, seen); } finally { s.close(); }
   } finally { c.kill(); await Promise.race([closed, new Promise(r => setTimeout(r, 3000).unref())]); }
 }
@@ -82,7 +82,7 @@ async function alone() {
   await withTab("alone-profile", async (send, value, seen) => {
     const until = async (e) => { for (let i = 0; i < 60; i++) { if (await value(e)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
     const click = (q) => value(`document.querySelector(${JSON.stringify(q)}).click()`), type = (n) => value(`typeof ${n}`), menu = () => value('[...document.querySelectorAll(".popmenu button")].map(b => b.textContent).join()');
-    await send("Network.enable"); await send("Runtime.enable"); await send("Page.enable");
+    await send("Network.enable"); await send("Runtime.enable"); await send("Page.enable"); await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: pathToFileURL(file).href });
     ok("entry is shown", await until('document.querySelectorAll("a.card").length === 2'));
     ok("entry: nothing else runs", await type("project") === "undefined" && await type("APP_CONFIG") === "undefined");
@@ -93,6 +93,21 @@ async function alone() {
       await until('document.querySelectorAll("a.card").length === 2'); await click(`a.card[href="#${view}"]`);
       ok(view + ": opens from its card", await until('typeof project === "object" && !!document.querySelector("#canvas [data-id], #elLayer > *")'), await value("document.body.innerHTML.slice(0, 200)"));
       ok(view + ": the saved sketch is there", await value('project.pages[0].name + project.pages[0].elements[0].text') === name + "Kept" && await value('document.querySelector("#frame").className') === frame);
+      // with a real mouse: the canvas captures the pointer and draws the element anew between the two clicks / 真实鼠标输入
+      const at = async (q) => JSON.parse(await value(`(() => { const r = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]); })()`));
+      const mouse = async ([x, y], button, ...counts) => { for (const clickCount of counts) for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mousePressed" ? 1 + (button === "right") : 0, clickCount }); };
+      const press = async (key, code) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code }); }, editing = () => value('document.activeElement.className === "inline-edit"'), text = () => value("project.pages[0].elements[0].text");
+      await mouse(await at("#elLayer .el"), "left", 1, 2); ok(view + ": a double click edits the text", await editing());
+      await send("Input.insertText", { text: "New" }); await press("Enter", 13); ok(view + ": and keeps it", await text() === "New" && !await editing(), await text());
+      await mouse(await at("#elLayer .el"), "left", 1, 2); await send("Input.insertText", { text: "No" }); await press("Escape", 27); ok(view + ": Escape gives it back", await text() === "New" && await value("undoStack.length") === 1, [await text(), await value("undoStack.length")]);
+      await value("undo()"); ok(view + ": one undo takes the edit back", await text() === "Kept", await text());
+      // a click and at once a drag, or a selection by a frame that ends on the element, is no double click / 单击后立即拖动或框选，不算双击
+      const drag = async (from, to) => { const go = (type, [x, y], buttons, clickCount) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount }); await mouse(from, "left", 1); await go("mousePressed", from, 1, 2); await go("mouseMoved", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], 1, 0); await go("mouseMoved", to, 1, 0); await go("mouseReleased", to, 0, 2); };
+      const [ex, ey] = await at("#elLayer .el"), x0 = await value("project.pages[0].elements[0].x");
+      await drag([ex, ey], [ex + 60, ey + 40]); ok(view + ": a click and then a drag moves the element and opens nothing", !await editing() && await value("project.pages[0].elements[0].x") > x0); await value("undo()");
+      await drag([ex + 150, ey + 90], [ex, ey]); ok(view + ": a click and then a frame selects and opens nothing", !await editing() && await value("selection.ids.length") === 1, await value("selection.ids.length"));
+      await mouse(await at("#elLayer .el"), "right", 1); ok(view + ": a right click opens the menu of the element", /Duplicate/.test(await menu()), await menu()); await press("Escape", 27);
+      await value('project.pages[0].memos.push({ id: "m9", x: 10, y: 10, w: 180, h: 70, text: "over it" }); render()'); await mouse(await at("#memoLayer .memo-card"), "left", 1, 2); ok(view + ": a memo in front is not looked through", !await editing()); await value("project.pages[0].memos = []; clearSel(); render()");
       ok(view + ": features have not run", await type("AgentDiff") === "undefined" && await type("HtmlImport") === "undefined" && await value('!document.querySelector("#htmlFiles")'));
       await click('[data-act="agent"]'); ok(view + ": For AI runs at the first click", await type("AgentDiff") === "object" && /Download package/.test(await menu()), await menu());
       ok(view + ": and only that", await type("HtmlImport") === "undefined");

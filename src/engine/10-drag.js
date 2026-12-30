@@ -20,7 +20,18 @@ function groupMates(id) {
   return [id];
 }
 
+// The element an event is meant for. While the canvas holds the pointer it is the target itself; then look at what lies
+// under the pointer. 事件所指的元素。画布捕获指针时，事件目标是画布本身，此时改为查看指针下方
+function elementOf(e) {
+  const hit = [e.target, ...document.elementsFromPoint(e.clientX, e.clientY)].map(n => n.closest(".el, .memo-card")).find(Boolean);
+  return hit && hit.dataset.kind === "el" ? activePage().elements.find(x => x.id === hit.dataset.id) : undefined;
+}
+
+let press = null;     // the last press: where, how far it moved, on which element, and the element of the press before / 最近一次按下
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;         // the right button only opens the menu / 右键只打开菜单
+  const pressed = elementOf(e);
+  press = { x: e.clientX, y: e.clientY, far: 0, id: pressed && pressed.id, before: press && press.id };
   if (mode !== "visual") {
     if (mode === "preview") {
       const g = e.target.closest(".el");
@@ -73,6 +84,7 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 canvas.addEventListener("pointermove", (e) => {
+  if (press) press.far = Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y));
   const scale = canvas.getBoundingClientRect().width / cw();
   if (band) {
     const pt = clientToSvg(e.clientX, e.clientY);
@@ -166,12 +178,15 @@ function drawGuide(gd) {
 }
 
 // double-click an element to edit its text inline / 双击元素直接编辑文本
-canvas.addEventListener("dblclick", (e) => {
-  if (mode !== "visual") return;
-  const g = e.target.closest(".el");
-  if (!g) return;
-  const el = activePage().elements.find(x => x.id === g.dataset.id);
+// Not by "dblclick": pointerdown draws the elements anew, and for a pressed node that is gone the browser sends neither click
+// nor dblclick. mouseup still counts the clicks. 不能用 dblclick：pointerdown 会重绘元素，被按下的节点消失后浏览器不再发送 click 和 dblclick；mouseup 仍带有点击次数
+canvas.addEventListener("mouseup", (e) => {
+  if (mode !== "visual" || e.button !== 0 || e.detail !== 2 || e.shiftKey) return;
+  const el = elementOf(e);
   if (!el || el.type === "include") return;
+  // the count is 2 also when the second press became a drag or a frame; a trembling hand is no drag
+  // 第二次按下变成拖动或框选时次数也是 2；轻微抖动不算拖动
+  if (!press || press.far > 4 || press.id !== el.id || press.before !== el.id) return;
   setSel("el", [el.id]); renderCanvas(); renderProps();
   editTextInline(el);
 });
@@ -179,10 +194,10 @@ canvas.addEventListener("dblclick", (e) => {
 // right-click an element → context menu (reuses the popup menu) / 右键元素 → 上下文菜单
 canvas.addEventListener("contextmenu", (e) => {
   if (mode !== "visual") return;
-  const g = e.target.closest(".el");
-  if (!g) return;
+  const el = elementOf(e);
+  if (!el) return;
   e.preventDefault();
-  const id = g.dataset.id;
+  const id = el.id;
   if (!(selection.kind === "el" && isSel(id))) { setSel("el", groupMates(id)); renderCanvas(); renderProps(); }
   openPopmenu(e.clientX, e.clientY, [
     { label: "Copy", action: copySel },
@@ -205,24 +220,30 @@ function editTextInline(el) {
   const many = /\n/.test(el.text || ""), inp = document.createElement(many ? "textarea" : "input");
   if (many) inp.rows = Math.min(8, el.text.split("\n").length + 1); else inp.type = "text";
   inp.value = el.text || ""; inp.className = "inline-edit";
-  inp.style.left = (r.left + el.x * scale) + "px";
-  inp.style.top  = (r.top + el.y * scale) + "px";
+  // over the element, but inside the window / 位于元素上方，但不超出窗口
+  inp.style.left = clamp(r.left + el.x * scale, 4, Math.max(4, window.innerWidth - 80)) + "px";
+  inp.style.top  = clamp(r.top + el.y * scale, 4, Math.max(4, window.innerHeight - 40)) + "px";
   inp.style.width = Math.max(60, el.w * scale) + "px";
   document.body.appendChild(inp);
   inlineEditor = inp;
   inp.focus(); inp.select();
   const orig = el.text || "", shown = inp.value;
-  editSnap = JSON.stringify(project);   // pre-edit state; pushed on first change
+  editSnap = stateNow();                // pre-edit state; pushed on first change
+  const undos = undoStack.slice(), redos = redoStack.slice();
   let done = false;
   const commit = (keep) => {
     if (done) return; done = true;
     el.text = keep && inp.value !== shown ? inp.value : orig;   // Escape restores original / Esc 还原
-    if (el.text === orig) editSnap = null;     // no change kept → discard pending snapshot
+    if (el.text === orig) {                    // no change kept → no step to undo / 没有改动就不留撤销步骤
+      editSnap = null;
+      undoStack.splice(0, Infinity, ...undos); redoStack.splice(0, Infinity, ...redos);
+    }
     save();
     inp.remove(); inlineEditor = null; renderCanvas(); renderProps();
   };
   inp.addEventListener("keydown", (ev) => {
     ev.stopPropagation();
+    if (ev.isComposing || ev.keyCode === 229) return;       // the input method takes this key / 该按键由输入法处理
     if (ev.key === "Enter" && !(many && ev.shiftKey)) { ev.preventDefault(); commit(true); }
     else if (ev.key === "Escape") { ev.preventDefault(); commit(false); }
   });

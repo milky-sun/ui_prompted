@@ -145,9 +145,12 @@ function applyAgentEdits(data) {
     Object.entries(ed.set).forEach(([k, v]) => {
       if (el.type === "include" && k !== "box" && k !== "intent" && k !== "constraint") { skipped.push(`${where}.${k}: not available for include`); return; }
       const cur = AgentDiff.valueOf(node, k);
+      if (k === "color" && typeof v === "string") v = v.toLowerCase();         // as in migrate()
       const want = k === "box" ? Object.assign({}, cur, v) : v;
       if (AgentDiff.same(cur, want)) return;                                  // already so / 已是该值
-      if (!AgentDiff.same(cur, (ed.was || {})[k])) { skipped.push(`${where}.${k}: changed here since the export`); return; }
+      let was = (ed.was || {})[k];
+      if (k === "color" && typeof was === "string") was = was.toLowerCase();
+      if (!AgentDiff.same(cur, was)) { skipped.push(`${where}.${k}: changed here since the export`); return; }
       todo.push({ page, el, k, v });
     });
   });

@@ -157,7 +157,8 @@ function buildMarkdown() {
 // Nothing disappears in silence. What looks like a part of the design but cannot be read is an error with its line,
 // and the design stays as it is; anything else that is not taken in is added to `lost`, which the user gets to see.
 // 不能悄悄丢失内容：像是设计的一部分却读不懂 → 带行号的错误，设计不变；其余没有采用的内容记入 lost，显示给用户。
-function parseMarkdown(md, lost = []) {
+// found.page(name) = the page that a link with this name goes to, by the rules for edited headings / 按该名字的链接所指的页面
+function parseMarkdown(md, lost = [], found = {}) {
   const miss = (n, what) => lost.push(`line ${n}: ${cutText(what.trim(), 80)}`);
   md = md.replace(/\r\n?/g, "\n");
   const proj = { pages: [], activePageId: null, seq: 0 };
@@ -223,6 +224,7 @@ function parseMarkdown(md, lost = []) {
   proj.pages.forEach((p, i) => { if (!p.name.trim()) p.name = freePageName(proj.pages, i + 1); });   // when all other names are known
   const old = p => written.get(p) || p.name;
   const byName = (nm) => proj.pages.find(p => p.name === nm && old(p) === nm) || proj.pages.find(p => old(p) === nm) || proj.pages.find(p => p.name === nm);
+  found.page = byName;
   // "?" is written for a page that is gone / 页面已不存在时写的是 "?"
   const pageFor = (name, line, attr) => { const p = byName(name); if (!p && name !== "?") miss(line, `${attr}="${name}" (no such page)`); return p ? p.id : null; };
   linkFix.forEach(({ el, name, line }) => { el.linkTo = pageFor(name, line, "link"); });

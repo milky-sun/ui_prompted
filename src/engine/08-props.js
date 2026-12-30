@@ -260,17 +260,28 @@ function cloneInto(srcEls, offset) {
 function copySel() {
   if (selection.kind === "el" && selection.ids.length) {
     clipboard = selObjs().map(o => JSON.parse(JSON.stringify(o)));
-    clipboardOf = { origin, names: new Map(project.pages.map(p => [p.id, p.name])) };
+    clipboardOf = { names: new Map(project.pages.map(p => [p.id, p.name])), at: new Map([[origin, new Map(project.pages.map(p => [p.id, p.id]))]]) };
     toast(`Copied ${clipboard.length}`);
   }
 }
-// Ids hold only within one project object: Apply, undo and import make a new one and may give an id to another page.
-// Then links are found again by the name of the page. 编号只在同一个 project 对象内有效：Apply、撤销、导入会换成新的，此时按页名重新找链接目标
+// Page ids hold only within one origin (see newOrigin). clipboardOf.at tells, for each origin the copy was followed to, which
+// page a copied id is now: Apply carries it on. In any other design links are found by the name of the page.
+// 页面编号只在同一来源内有效。clipboardOf.at 记录复制时的编号在各来源中对应的页面，Apply 时延续；其他设计中按页名查找
 let clipboardOf = null;
+function carryClipboard(before, from, pageOf) {
+  const at = clipboardOf && clipboardOf.at.get(from);
+  if (!at) return;
+  const now = new Map();
+  at.forEach((id, copied) => {
+    const was = before.pages.find(p => p.id === id), page = was && pageOf(was.name);
+    if (page) now.set(copied, page.id);
+  });
+  clipboardOf.at.set(origin, now);
+}
 function pasteSel() {
   if (!clipboard.length) return;
   const lost = new Set(), pageFor = (id) => {
-    const name = clipboardOf.names.get(id), p = project.pages.find(q => clipboardOf.origin === origin ? q.id === id : q.name === name);
+    const at = clipboardOf.at.get(origin), name = clipboardOf.names.get(id), p = project.pages.find(q => at ? q.id === at.get(id) : q.name === name);
     if (!p && name !== undefined) lost.add(name);
     return p ? p.id : null;
   };

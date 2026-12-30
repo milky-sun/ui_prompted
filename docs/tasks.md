@@ -140,25 +140,27 @@
 
 ### T-000043 キャンバスの要素を実際のダブルクリックで編集できるかを確かめる
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 90
 - origin: `found`
 - body: T-000039 の判定役が、headless Chrome に実際のマウス入力（CDP）を送ると、キャンバスの要素をダブルクリックしても文字の編集欄が開かないことを見つけた。dblclick の event を直接送ると開く。pointer capture と再描画を別々に止めても同じで、原因は不明。headless だけの現象かもしれない
 - acceptance: 普通の画面の Chrome で、両方のページの要素をダブルクリックして編集欄が開く。開かないなら直し、実際のマウス入力で確かめるテストがある
-- hold: `next-run`
 - SoT: sketcher.js
+- note 2026-12-30: 2026-12-30: user が普通の画面で確かめ、ダブルクリックしても文字の編集に入らなかった。実際の不具合。原因: 押したときに setPointerCapture と再描画の両方をするので、dblclick の target が要素でなく canvas になる。片方だけ止めても直らないのはこのため
+- note 2026-12-30: 直し: 押した要素が再描画で消えると、ブラウザは click も dblclick も出さない。mouseup の回数（detail が 2）で編集欄を開く。同じ原因で右クリックのメニューも開かなかったので、右ボタンではドラッグを始めず、ポインタの下の要素を見る
+- result 2026-12-31: mouseup の回数で編集欄を開く。両ページで実際のマウス入力のテストがある（直す前は赤）。別の agent が受入条件を満たすと判定し、クリック直後のドラッグでも開く後戻りを 1 件見つけたので直してテストを足した。日本語の変換中の Enter と Esc で閉じない、編集欄が窓の外に出ない、も直した。右クリックのメニューも開くようにした。通常の窓と実際の IME では user の確認待ち
 
 ### T-000044 リンク・型の既定色・取り込みに残る小さな食い違いを直す
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 100
 - origin: `found`
 - body: T-000039・041 の判定役が、受入条件の外で見つけた。(1) コピーの後に page の名前を入れ替えて Apply し、貼り付けると、リンクが同じ名前になった別の page を黙って指す。(2) 色を大文字の #FFFFFF で書くと、header・footer・sidebar・section・video・topbar は白く描かれるのに、出力には色が書かれない（colorChosen は小文字だけを見る）。(3) 白い fab は白い文字が見えない。(4) 文字・fab などの透明度は、注釈やリンクの印も薄くする。(5) 編集欄で入力してから Esc を押すと、何も変わらない undo が 1 段残る
 - acceptance: 5 つとも、直すか、そのままにする理由が docs/design.md にある。node tests/run.mjs がすべて通る
-- hold: `next-run`
 - SoT: sketcher.js
+- result 2026-12-31: 5 点とも直した: Apply をまたぐリンク（carryClipboard）、色は小文字に統一、明るい fab は濃い文字、印は薄くしない、Esc の後に undo を残さない。別の agent が満たすと判定
 
 ### T-000045 Undo の後に貼り付けると、リンクが別の page を指すか消える
 
@@ -283,5 +285,16 @@
 - SoT: html_import.js
 - note 2026-12-30: 1 回目の判定（2026-12-30）: 満たさない。後戻り 3 件: (1) sup・code・radio など高さの違う部品を 2 行と数え、1 行の文のリンクが消える・ラベルが二重になる。(2) font・閉じ忘れの b などの中の見出しや一覧が 1 つの文字につぶれる。(3) body が透明だと位置がずれる。直し方: 折り返しの推測でなく、実際に四角が重なる行だけをまとめる。中に block や br がある要素は行に入れない。透明な body では、まとめない
 - note 2026-12-30: 2 回目の判定（2026-12-30）: 1 回目の後戻り 3 件は直った。まだ満たさない: (1) HEAD からの直し残し: 両側とも 2 行以上の文が隣り合うと 1 行分重なる。overlap() が縦の重なりに低い方の高さの半分を求めるため。(2) 後戻り: 折り返す文の後の <input id><label for> で、ラベルの文字が文と radio・checkbox の両方に出る。isControl が label for を見ていない。(3) 後戻り、まれ: 折り返す文の中の透明な文字が出る。直す案: (1) 1 行分の高さと比べる。(2) label.control を見る。(3) 見えない文字を読まない。逆にしても赤にならない条件が 14 あり、縦の重なりもその 1 つ。この方式で続けるかを user に聞く
+
+### T-000055 文字の編集中に右の Properties を操作すると、最初の 1 回が効かない
+
+- status: `open`
+- blockedBy: `—`
+- order: 95
+- origin: `found`
+- body: T-000043 の判定で見つけた。(1) キャンバスの編集欄が開いているときに Properties の Delete や Note を押すと、編集欄が閉じて Properties が作り直され、押したことが失われる。もう一度押せば効く。(2) ページの名前を入れ替えて Apply し、コピーして Undo してから貼り付けると、リンクが別の page を指す（まれ。以前から）。(3) グループの中の要素を 2 回押すと、その 1 つだけが選ばれる
+- acceptance: (1) は 1 回で効くことを実際のマウス入力のテストで確かめる。(2)(3) は直すか、そのままにする理由が docs/design.md にある。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: src/engine/10-drag.js, src/engine/08-props.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)

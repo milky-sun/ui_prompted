@@ -27,10 +27,11 @@ function showNotes(id, title, list) {
 let codeError = "";        // why the last Apply failed / 上次 Apply 失败的原因
 function applyCode() {
   try {
-    const lost = [], proj = parseMarkdown(codeArea.value, lost), shown = activePage().name;
+    const lost = [], found = {}, proj = parseMarkdown(codeArea.value, lost, found), shown = activePage().name, before = project, from = origin;
     snapshot();
     project = proj; newOrigin();
     migrate();              // fill defaults on the new project / 为新项目补默认值
+    carryClipboard(before, from, found.page);
     const same = project.pages.find(p => p.name === shown);
     if (same) project.activePageId = same.id;       // stay on the page that was open / 停留在原来打开的页面
     clearSel(); codeDirty = false;

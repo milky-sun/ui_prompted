@@ -119,7 +119,12 @@ function drawShapes(g, el, depth) {
   const t = TYPES[el.type];
   if (t && t.draw) {
     // types without a box of their own fade as a whole / 没有底框的类型整体变淡
-    if (t.fade && el.opacity != null && el.opacity !== 1) g.setAttribute("opacity", el.opacity);
+    // in a group of their own: the signs that buildElement adds stay clear / 放在单独的组里，注释、链接等标记不变淡
+    if (t.fade && el.opacity != null && el.opacity !== 1) {
+      const s = document.createElementNS(SVGNS, "g");
+      s.setAttribute("opacity", el.opacity);
+      g.appendChild(s); g = s;
+    }
     t.draw(g, el);
   } else {
     // unknown type (e.g. md from another platform pasted into Code view) / 未知类型兜底
@@ -147,17 +152,17 @@ function buildMemo(m) {
 // color for a text drawn on the element's own fill: the usual color, or white where white is easier to read
 // (a dark fill). The fill is taken as painted over white, like everywhere else.
 // 画在元素自身底色上的文字颜色：默认用 color；底色较深、白色更易读时用白色。半透明底按白底计算。
+function luminance(hex, a) {       // relative luminance (WCAG) over white, + 0.05 / 白底上的相对亮度
+  const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, "$&$&") : hex;
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+}
 function ink(el, color) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(el.color || "");
   if (!m) return color;
   const op = el.opacity != null ? el.opacity : 1;
-  const lum = (hex, a) => {        // relative luminance (WCAG) / 相对亮度
-    const h = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, "$&$&") : hex;
-    const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)) / 255)
-      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  const fill = lum(m[0], op), own = lum(color, 1);
+  const fill = luminance(m[0], op), own = luminance(color, 1);
   return 1.05 / fill > Math.max(fill, own) / Math.min(fill, own) ? "#ffffff" : color;
 }
 

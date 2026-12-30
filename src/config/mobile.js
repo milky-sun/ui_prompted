@@ -211,7 +211,9 @@ window.APP_CONFIG = {
       draw(g, el) {
         const rr = Math.min(el.w, el.h) / 2;
         circle(g, el.w / 2, el.h / 2, rr, el.color || "#5b9dff", "none");
-        label(g, el.w / 2, el.h / 2 + 8, el.text || "＋", "#fff", rr, "middle", 600);
+        // white as usual, dark only where white could not be seen / 通常为白色，只有看不清时才用深色
+        const pale = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(el.color || "") && 1.05 / luminance(el.color, 1) < 1.6;
+        label(g, el.w / 2, el.h / 2 + 8, el.text || "＋", pale ? "#1d2330" : "#ffffff", rr, "middle", 600);
       },
     },
   },

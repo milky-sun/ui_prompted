@@ -69,6 +69,8 @@ function migrate() {
     // no color in old data: it is drawn in the default of its type, so the exports must say that one
     // 旧数据没有颜色时按类型默认色绘制，导出也要写同一颜色
     (p.elements || []).forEach(e => { if (!e.color && (TYPES[e.type] || {}).color) e.color = TYPES[e.type].color; });
+    // one way of writing a color, because white is compared with "#ffffff" / 颜色统一为小写，因为白色按 "#ffffff" 比较
+    (p.elements || []).forEach(e => { if (typeof e.color === "string") e.color = e.color.toLowerCase(); });
     (p.elements || []).forEach(e => { e.text = xmlSafe(e.text); e.note = xmlSafe(e.note); if (e.ref === undefined) e.ref = null; if (e.groupId === undefined) e.groupId = null; if (e.textPos === undefined) e.textPos = null; e.constraint = e.constraint === "fixed" ? "fixed" : "flexible"; e.states = STATES.filter(st => (Array.isArray(e.states) ? e.states : []).includes(st)); });
     ensureNames(p);
   });
