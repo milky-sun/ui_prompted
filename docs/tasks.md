@@ -300,13 +300,14 @@
 
 ### T-000056 CLAUDE.md を短くし、設計の決めは docs/design.md の引用にする
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 128
 - origin: `user`
 - body: user の指示 2026-12-31: 設計の決めなどは、読み込まないと壊れる・手戻りが大きい項目以外、設計文書を引用する形にする
 - acceptance: CLAUDE.md に残る設計の項目は、読まないと壊れるか手戻りが大きいものだけで、詳細は docs/design.md を引用している。以前の CLAUDE.md の規則が、CLAUDE.md か docs/design.md のどちらかに全部ある
 - SoT: CLAUDE.md, docs/design.md
+- result 2026-12-31: 56 行から 44 行。設計の項目は 5 つだけ残し（design.md を先に読む・index.html は生成物・依存なし・保存の鍵・UI は英語）、詳細は docs/design.md を引用。依存の方針の詳細は design.md へ移した。以前の規則を 1 つずつ照らし、どちらかの文書にあることを確かめた
 
 ### T-000057 Opacity を 1 回押して変えると、その変更だけを undo で戻せない
 
