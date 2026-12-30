@@ -46,12 +46,11 @@ try{
  ok("flatten unique",uniq(activePage())&&activePage().elements.length===4,names(activePage()));
  // no blocking dialogs: new page, clear, unapplied code, regenerate
  {const click=q=>document.querySelector(q).click(), menu=()=>[...document.querySelectorAll(".popmenu button")], key=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"z",ctrlKey:true,bubbles:true}));
-  const src=u=>{const x=new XMLHttpRequest();x.open("GET",u,false);x.send();return x.responseText;};
   // a call by name, or the function taken from an object by a string or by its name / 直接调用，或经由对象取得
   const blocking=t=>(t.match(/\b(alert|prompt|confirm)\s*(\?\.\s*)?\(|\[\s*["'`](alert|prompt|confirm)["'`]\s*\]|\b(window|self|globalThis|top|parent)\s*\??\.\s*(alert|prompt|confirm)\b/g)||[]).length;
   ok("the check for blocking calls sees every form",["alert(1)","confirm ('x')",'window["confirm"]("x")',"window['prompt']('x')","globalThis[`alert`](1)","const c=window.confirm; c()","window?.alert?.(1)"].every(t=>blocking(t)>0)&&["confirmed(1)","el.prompted=1",'x["alerts"]','// "confirm" in a text'].every(t=>blocking(t)===0));
-  const code=["sketcher.js","agent_export.js","agent_diff.js","html_import.js",location.href].map(u=>[u.split("/").pop(),blocking(src(u))]);
-  ok("no alert/prompt/confirm in the pages and scripts",code.every(c=>c[1]===0)&&src("sketcher.js").length>1000,code);
+  const code=[...document.querySelectorAll("script[data-part]")].map(s=>[s.dataset.part,blocking(s.textContent),s.textContent.length]);
+  ok("no alert/prompt/confirm in the pages and scripts",code.length===6&&code.every(c=>c[1]===0&&c[2]>1000),code);
   freshProject(); migrate(); render(); addElement("button",50,50); const one=JSON.stringify(project);
   click('[data-act="newpage"]'); let inp=document.querySelector("#pageList input.page-rename");
   ok("new page: added at once, name editable in the list",project.pages.length===2&&activePage().name==="Page 2"&&!!inp,project.pages.map(p=>p.name));

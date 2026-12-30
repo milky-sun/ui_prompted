@@ -10,7 +10,7 @@
 //     (src removed — only the box is measured), iframes become a linked box
 //     plus a separate page (1 level deep only).
 //   - Zero dependencies: DOMParser + hidden iframe + getComputedStyle only
-//     (plus the text helpers of sketcher.js, which is loaded before).
+//     (plus the text helpers of the engine, which runs before).
 //
 // 公开 API / Public API (project-independent — caller assigns real ids):
 //   HtmlImport.importHtmlFiles(fileList, { canvasW, maxElements?, htmlFile? })

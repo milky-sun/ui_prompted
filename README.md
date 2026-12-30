@@ -22,8 +22,8 @@ See [examples/](examples/) for complete workflows (sketch → agent → implemen
 
 ## 用法 / Usage
 
-直接在浏览器中打开 `index.html`，选择设计类型。无需安装、无需构建。
-Just open `index.html` in a browser and pick a design mode. No install, no build step.
+直接在浏览器中打开 `index.html`，选择设计类型。整个工具就是这一个文件，可以单独复制到别处使用；无需安装，离线可用。
+Just open `index.html` in a browser and pick a design mode. The whole tool is this one file: copy it anywhere. No install, works offline.
 
 卡片上会显示已保存的草图（`Continue: …`），点击即可继续。
 Each card shows the sketch saved in this browser (`Continue: …`); click it to go on.
@@ -32,11 +32,11 @@ Each card shows the sketch saved in this browser (`Continue: …`); click it to 
 open index.html
 ```
 
-- **📱 Mobile Design** (`mobile_design.html`) — 手机端界面（Android / iOS），Material 风通用控件。
-- **🖥️ Webpage Design** (`webpage_design.html`) — 网页端界面，HTML 基本元素词汇（heading/input/navbar/footer/table…），并支持**导入现有网站**。
+- **📱 Mobile Design** (`index.html#mobile`) — 手机端界面（Android / iOS），Material 风通用控件。
+- **🖥️ Webpage Design** (`index.html#webpage`) — 网页端界面，HTML 基本元素词汇（heading/input/navbar/footer/table…），并支持**导入现有网站**。
 
-文件构成 / Files: 共享引擎 `sketcher.js` + `sketcher.css`，AI 导出 `agent_export.js` + `agent_diff.js`，各页只带自己的配置（`APP_CONFIG`）；`html_import.js` 仅网页端加载。全部本地文件，零依赖、离线可用。
-Shared engine `sketcher.js` + `sketcher.css`; AI export `agent_export.js` + `agent_diff.js`; each page carries only its own `APP_CONFIG`. All local files, zero dependencies, works offline.
+开发 / Development: `index.html` 由 `src/` 生成，请勿直接修改。改 `src/` 后运行 `node build.mjs`（零依赖）。结构见 [docs/design.md](docs/design.md)。
+`index.html` is built from `src/`; do not edit it. After a change in `src/`, run `node build.mjs` (no dependencies). For the structure see [docs/design.md](docs/design.md).
 
 ## 功能 / Features
 

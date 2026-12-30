@@ -10,8 +10,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { servers, testMcp } from "./mcp.mjs";
+import { isCurrent } from "../build.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, "..");
 const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && fs.existsSync(p));
+// The tests run the built file, so it must be what src/ gives. 测试的对象是生成的文件，必须与 src/ 一致
+if (!isCurrent()) { console.error("index.html does not match src/: run  node build.mjs"); process.exit(1); }
 if (!CHROME) { console.error("No browser found; set CHROME"); process.exit(2); }
 
 // local server that lists what was requested from it: /log returns the list / 记录收到的请求，用于确认导入时不访问网络
@@ -38,11 +41,8 @@ for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "ui_prompted-test-"));
 await new Promise(r => net.listen(0, "127.0.0.1", r));
 
-async function inBrowser(page, script) {
-  new vm.Script(fs.readFileSync(path.join(HERE, script + ".js"), "utf8"), { filename: script + ".js" });   // fail fast on a syntax error
-  const key = `${page}.${script}`, html = path.join(TMP, key + ".html");
-  fs.writeFileSync(html, fs.readFileSync(path.join(ROOT, page + ".html"), "utf8").replace("<head>", () => `<head><base href="${pathToFileURL(ROOT)}/"><script>window.TEST_NET="http://127.0.0.1:${net.address().port}"</script>`)
-    .replace("</body>", () => `<script src="${pathToFileURL(path.join(HERE, script + ".js"))}"></script></body>`));
+// One browser with one tab; use(send, on) works in it over the DevTools protocol. 一个浏览器一个标签页，通过 DevTools 协议操作
+async function withTab(key, use) {
   const c = spawn(CHROME, ["--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--allow-file-access-from-files", "--remote-debugging-port=0", "--user-data-dir=" + path.join(TMP, key), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const closed = new Promise(r => c.on("close", r)), b = { c, closed };
   browsers.add(b); closed.then(() => browsers.delete(b));
@@ -50,24 +50,70 @@ async function inBrowser(page, script) {
     const ws = await new Promise((res, rej) => { let t = ""; c.stderr.on("data", d => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) res(m[0]); }); setTimeout(() => rej(new Error("browser did not start")), 20000).unref(); });
     const tab = (await (await fetch(`http://127.0.0.1:${new URL(ws).port}/json`)).json()).find(t => t.type === "page");
     const s = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => s.onopen = r);
-    let n = 0; const wait = new Map(); s.onmessage = e => { const m = JSON.parse(e.data); wait.get(m.id)?.(m); wait.delete(m.id); };
+    let n = 0; const wait = new Map(), seen = []; s.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else seen.push(m); };
     const send = (method, params) => new Promise(r => { wait.set(++n, r); s.send(JSON.stringify({ id: n, method, params })); });
-    await send("Page.navigate", { url: pathToFileURL(html).href });
+    const value = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.result?.value;
+    try { return await use(send, value, seen); } finally { s.close(); }
+  } finally { c.kill(); await Promise.race([closed, new Promise(r => setTimeout(r, 3000).unref())]); }
+}
+// a test script inside the page; view = "" is the entry. The features are loaded first, because the scripts call their functions
+// 在页面里运行测试脚本；view 为空表示入口页。脚本会直接调用功能函数，所以先加载
+async function inBrowser(view, script) {
+  new vm.Script(fs.readFileSync(path.join(HERE, script + ".js"), "utf8"), { filename: script + ".js" });   // fail fast on a syntax error
+  const key = `${view || "entry"}.${script}`, file = path.join(TMP, key + ".html"), built = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), end = built.lastIndexOf("</body>");
+  const parts = view ? ["agent", ...(view === "webpage" ? ["html_import"] : [])] : [];
+  fs.writeFileSync(file, built.slice(0, end).replace("<head>", () => `<head><script>window.TEST_NET="http://127.0.0.1:${net.address().port}"</script>`)
+    + `<script>${parts.map(p => `loadPart("${p}");`).join("")}</script><script src="${pathToFileURL(path.join(HERE, script + ".js"))}"></script>` + built.slice(end));
+  return withTab(key, async (send, value) => {
+    await send("Page.navigate", { url: pathToFileURL(file).href + (view && "#" + view) });
     for (let i = 0; i < 200; i++) {
-      const v = (await send("Runtime.evaluate", { expression: 'document.querySelector("#RESULT")?.textContent || ""', returnByValue: true })).result?.result?.value;
-      if (v) { s.close(); return JSON.parse(v); }
+      const v = await value('document.querySelector("#RESULT")?.textContent || ""');
+      if (v) return JSON.parse(v);
       await new Promise(r => setTimeout(r, 150));
     }
     return { out: ["FAIL no result after 30 s"] };
-  } finally { c.kill(); await Promise.race([closed, new Promise(r => setTimeout(r, 3000).unref())]); }
+  });
+}
+// The built file as it is, alone in a folder: both views, data saved earlier, and features that wait for their first use
+// 生成的文件原样单独放在一个文件夹：两个视图、以前保存的数据、首次使用才执行的功能
+async function alone() {
+  const dir = path.join(TMP, "alone"), file = path.join(dir, "ui.html"), out = [], ok = (n, c, x) => out.push((c ? "PASS " : "FAIL ") + n + (c ? "" : " :: " + JSON.stringify(x)));
+  fs.mkdirSync(dir); fs.copyFileSync(path.join(ROOT, "index.html"), file);
+  await withTab("alone-profile", async (send, value, seen) => {
+    const until = async (e) => { for (let i = 0; i < 60; i++) { if (await value(e)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+    const click = (q) => value(`document.querySelector(${JSON.stringify(q)}).click()`), type = (n) => value(`typeof ${n}`), menu = () => value('[...document.querySelectorAll(".popmenu button")].map(b => b.textContent).join()');
+    await send("Network.enable"); await send("Runtime.enable"); await send("Page.enable");
+    await send("Page.navigate", { url: pathToFileURL(file).href });
+    ok("entry is shown", await until('document.querySelectorAll("a.card").length === 2'));
+    ok("entry: nothing else runs", await type("project") === "undefined" && await type("APP_CONFIG") === "undefined");
+    // as saved by the earlier separate pages, the mobile one under its oldest key / 以前分开的页面保存的数据，手机端用最旧的键
+    const saved = (name) => JSON.stringify({ pages: [{ id: "p1", name, isHome: true, canvasW: 360, canvasH: 720, elements: [{ id: "e2", type: "button", x: 10, y: 10, w: 90, h: 40, text: "Kept" }], memos: [] }], activePageId: "p1", seq: 2 });
+    await value(`localStorage.setItem("easy-xml-project-v1", ${JSON.stringify(saved("Phone"))}); localStorage.setItem("ui_prompted-web-project-v1", ${JSON.stringify(saved("Site"))})`);
+    for (const [view, name, key, frame] of [["mobile", "Phone", "ui_prompted-project-v1", "frame-phone"], ["webpage", "Site", "ui_prompted-web-project-v1", "frame-browser"]]) {
+      await until('document.querySelectorAll("a.card").length === 2'); await click(`a.card[href="#${view}"]`);
+      ok(view + ": opens from its card", await until('typeof project === "object" && !!document.querySelector("#canvas [data-id], #elLayer > *")'), await value("document.body.innerHTML.slice(0, 200)"));
+      ok(view + ": the saved sketch is there", await value('project.pages[0].name + project.pages[0].elements[0].text') === name + "Kept" && await value('document.querySelector("#frame").className') === frame);
+      ok(view + ": features have not run", await type("AgentDiff") === "undefined" && await type("HtmlImport") === "undefined" && await value('!document.querySelector("#htmlFiles")'));
+      await click('[data-act="agent"]'); ok(view + ": For AI runs at the first click", await type("AgentDiff") === "object" && /Download package/.test(await menu()), await menu());
+      ok(view + ": and only that", await type("HtmlImport") === "undefined");
+      if (view === "webpage") { await click("#importHtmlBtn"); ok("webpage: Import HTML runs at the first click", await type("HtmlImport") === "object" && /Select files.*Select a folder/.test(await menu()), await menu()); await click("#importHtmlBtn"); ok("webpage: and once", await value('document.querySelectorAll("#htmlFiles").length') === 1); }
+      else ok("mobile: no Import HTML", await value('!document.querySelector("#importHtmlBtn")'));
+      await value('project.pages[0].name += "!"; saveNow()'); ok(view + ": is saved under its key", (await value(`localStorage.getItem("${key}")`) || "").includes(name + "!"));
+      await value("history.back()"); ok(view + ": Back shows the entry with what was saved", await until(`document.querySelectorAll("a.card").length === 2 && document.body.textContent.includes("${name}!")`));
+    }
+    const asked = seen.filter(m => m.method === "Network.requestWillBeSent").map(m => m.params.request.url).filter(u => !u.startsWith("data:") && u.split("#")[0] !== pathToFileURL(file).href);
+    ok("no other file is asked for", !asked.length, asked);
+    const errors = seen.filter(m => m.method === "Runtime.exceptionThrown").map(m => m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); ok("no errors", !errors.length, errors);
+  });
+  return { out };
 }
 let failed = 0;
 const show = (name, out) => { const f = out.filter(l => !l.startsWith("PASS")); failed += f.length + (out.length ? 0 : 1); console.log(`${name}: ${out.length - f.length} passed, ${f.length} failed`); f.forEach(l => console.log("  " + l)); };
 try {
-  const jobs = ["mobile_design", "webpage_design"].flatMap(p => ["app", "export", "edits"].map(s => [p, s])).concat([["index", "index"], ["webpage_design", "import"]]);
+  const jobs = ["mobile", "webpage"].flatMap(p => ["app", "export", "edits"].map(s => [p, s])).concat([["", "index"], ["webpage", "import"], ["alone", ""]]);
   await Promise.all(jobs.map(async ([p, s]) => {
-    const r = await Promise.race([inBrowser(p, s), limit]).catch(e => ({ out: ["FAIL " + e.message] })); show(`${p} ${s}`, r.out);
-    if (p === "webpage_design" && s === "export") show("mcp", r.zip ? await Promise.race([testMcp(Buffer.from(r.zip, "base64"), TMP), limit]).catch(e => ["FAIL " + e.message]) : ["FAIL no package to test"]);
+    const r = await Promise.race([p === "alone" ? alone() : inBrowser(p, s), limit]).catch(e => ({ out: ["FAIL " + e.message] })); show(`${p || "entry"} ${s}`.trim(), r.out);
+    if (p === "webpage" && s === "export") show("mcp", r.zip ? await Promise.race([testMcp(Buffer.from(r.zip, "base64"), TMP), limit]).catch(e => ["FAIL " + e.message]) : ["FAIL no package to test"]);
   }));
 } finally { if (!stopping) await cleanUp(); }
 if (stopping) await new Promise(() => {});   // the signal handler ends the process / 由信号处理结束进程

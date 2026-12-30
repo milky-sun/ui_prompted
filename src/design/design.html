@@ -1,0 +1,108 @@
+<!-- always-visible collapse/expand toggle / 始终可见的折叠·展开按钮 -->
+<button class="tool" id="tbToggle" data-act="toggletb" title="Collapse / expand toolbar">▲</button>
+
+<!-- ======== Toolbar / 工具栏 ======== -->
+<div id="toolbar">
+  <div class="group">
+    <span class="group-label">Control</span>
+    <button class="tool" data-act="newpage">＋ New</button>
+    <button class="tool" data-act="template" title="Start from a page template">▤ Template</button>
+    <button class="tool" data-act="import">Import</button>
+    <button class="tool" data-act="export">Export</button>
+    <button class="tool" data-act="agent" title="Hand this design to an AI agent">🤖 For AI</button>
+    <button class="tool" id="importHtmlBtn" data-act="importhtml" title="Import an existing website (HTML/CSS) as sketch elements">⇪ Import HTML</button>
+    <button class="tool" data-act="clear" title="Clear everything (all pages)">🗑 Clear</button>
+  </div>
+
+  <div class="group">
+    <span class="group-label">View</span>
+    <button class="tool" data-act="view" data-mode="visual">🎨 Visual</button>
+    <button class="tool" data-act="view" data-mode="code">{ } Code</button>
+    <button class="tool" data-act="view" data-mode="preview">▶ Preview</button>
+  </div>
+
+  <!-- element palette, generated from APP_CONFIG.palette / 元素面板，由 APP_CONFIG.palette 生成 -->
+  <div id="paletteGroups" style="display:contents"></div>
+
+  <div class="group">
+    <span class="group-label">Style</span>
+    <input type="color" id="fillColor" value="#ffffff" title="Color">
+    <input type="range" id="opacity" min="0" max="1" step="0.05" value="1" title="Opacity">
+  </div>
+
+  <div class="group">
+    <span class="group-label">Canvas</span>
+    <select id="canvasPreset" title="Preset size"></select>
+    <input type="number" id="canvasW" class="num" min="120" max="4000" title="Width">
+    <span style="color:var(--muted)">×</span>
+    <input type="number" id="canvasH" class="num" min="120" max="4000" title="Height">
+    <button class="tool active" id="snapBtn" data-act="snap" title="Snap (grid + guides)">⊞ Snap</button>
+  </div>
+
+  <div class="group">
+    <span class="group-label">Annotate</span>
+    <div class="tool vibe draw" draggable="true" data-type="memo">💭 Vibe Memo</div>
+    <button class="tool" data-act="link">🔗 Link</button>
+    <button class="tool" id="toggleMemo" data-act="foldmemo">👁 Memos</button>
+  </div>
+</div>
+
+<!-- ======== Mini bar (collapsed) / 折叠后的细条 ======== -->
+<div id="tbMini">
+  <span class="group-label" id="tbHint" style="margin-right:8px"></span>
+  <button class="tool" data-act="view" data-mode="visual">🎨 Visual</button>
+  <button class="tool" data-act="view" data-mode="code">{ } Code</button>
+  <button class="tool" data-act="view" data-mode="preview">▶ Preview</button>
+</div>
+
+<!-- ======== Main / 主区域 ======== -->
+<div id="main">
+  <!-- Page list / 页面列表 -->
+  <div id="pages">
+    <h3>Pages</h3>
+    <div id="pageList"></div>
+  </div>
+
+  <!-- Canvas / 画布 -->
+  <div id="stage">
+    <div id="frame">
+      <svg id="canvas" width="1280" height="800" viewBox="0 0 1280 800">
+        <g id="elLayer"></g>
+        <g id="memoLayer"></g>
+        <g id="overlay"></g>
+      </svg>
+    </div>
+    <!-- zoom control / 缩放控件 -->
+    <div id="zoombar">
+      <button class="tool" id="zOut" title="Zoom out">−</button>
+      <input type="text" id="zVal" title="Zoom %"><span class="pct">%</span>
+      <button class="tool" id="zIn" title="Zoom in">＋</button>
+      <button class="tool" id="zFit" title="Fit to window">Fit</button>
+    </div>
+  </div>
+
+  <!-- Code editor / 代码编辑器 -->
+  <div id="codeView">
+    <div class="code-toolbar">
+      <span>Markdown + XML (editable)</span>
+      <span class="spacer"></span>
+      <button class="tool primary" id="cApply">✓ Apply</button>
+      <button class="tool" id="cRegen">↻ Regenerate</button>
+      <button class="tool" id="cCopy">📋 Copy</button>
+      <button class="tool" id="cDownload">⬇ Download .md</button>
+    </div>
+    <div class="code-wrap">
+      <pre id="codeHl" aria-hidden="true"><code></code></pre>
+      <textarea id="codeArea" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- Properties / 属性面板 -->
+  <div id="props">
+    <h3>Properties</h3>
+    <div id="propBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept=".json,application/json" style="display:none">

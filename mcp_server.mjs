@@ -19,7 +19,7 @@ import os from "node:os";
 import readline from "node:readline";
 import { inflateRawSync } from "node:zlib";
 import { createRequire } from "node:module";
-const D = createRequire(import.meta.url)("./agent_diff.js");
+const D = createRequire(import.meta.url)("./src/features/agent_diff.js");
 
 const FORMAT = "ui_prompted-agent", VERSION = 1;
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];

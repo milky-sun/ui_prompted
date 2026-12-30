@@ -11,8 +11,8 @@ Sketch → hand to an agent → implementation. Each example holds the files of 
 
 ## 文件 / Files
 
-- `sketch.json` — 项目文件。在 design 页用 Import 打开（landing、dashboard 用 `webpage_design.html`，login 用 `mobile_design.html`）。
-  Project file. Open it with Import in the design page (`webpage_design.html` for landing and dashboard, `mobile_design.html` for login). **Import 会替换当前项目，请先 Export 备份。Import replaces your current project; Export a backup first.**
+- `sketch.json` — 项目文件。在 design 页用 Import 打开（landing、dashboard 用 Webpage Design，login 用 Mobile Design）。
+  Project file. Open it with Import in the design page (Webpage Design for landing and dashboard, Mobile Design for login). **Import 会替换当前项目，请先 Export 备份。Import replaces your current project; Export a backup first.**
 - `export/` — `🤖 For AI` → `Download package` 解压后的内容 / the unzipped package.
 - `index.html` — Claude 根据 `export/` 写的实现，未经人工修改 / the implementation Claude wrote from `export/`, not edited by hand.
 - `result.png` — 实现的截图 / screenshot of the implementation.

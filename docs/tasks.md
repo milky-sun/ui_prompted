@@ -247,13 +247,14 @@
 
 ### T-000052 開発用のコードを機能ごとに分け、1 つの HTML に build する
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 80
 - origin: `user`
 - body: user の裁定 2026-12-30: 開発しやすくするためにコードを分けてよい。ただし最終成果物は 1 つの HTML に build する。分けるなら機能ごとにし、遅延読み込み（lazy loading）をしやすくする。今は index・mobile_design・webpage_design の 3 つの HTML と、共有の JS 4 つ・CSS 1 つを、build なしで直接開く。考える点: (1) 3 つの HTML を 1 つにまとめる（入口で Mobile / Webpage を選ぶ）。(2) file:// では外の file を後から読めないので、遅延読み込みは、HTML の中に実行しない形で埋めた機能（Import HTML、AI export など）を、初めて使うときに評価する形になる。(3) localStorage の鍵は変えず、以前の保存を読めるようにする。(4) build の道具も自作し、依存を増やさない。(5) agent_diff.js は MCP（Node）も読む
 - acceptance: build の命令 1 つで、外の file を参照しない HTML が 1 つできる。その HTML だけを別の folder に置いて file:// で開き、Mobile と Webpage の両方が使え、以前の鍵の保存データが読める。Import HTML と AI export のコードは、初めて使うまで評価されない。node tests/run.mjs が build した HTML に対してすべて通る。元のコードと成果物がずれたら検査が赤になる。docs/design.md・README.md・CLAUDE.md が新しい形と一致する
 - SoT: docs/design.md, README.md, CLAUDE.md
+- result 2026-12-30: src/ を機能ごとに分け、node build.mjs で index.html（252 KB）1 つにした。Import HTML と AI export は初めて使うときに実行する。分割前と 13 画面の画像が一致し、以前の鍵の保存データも読めた。別の agent の判定で害は 0 件。design.md の古い記述 2 か所は判定の後に直した。build は、使われない file・構文エラー・名前の重複・file の欠落でも止まる（engine の file の欠落は --check だけが見つける）。Safari と Firefox では未確認
 
 ### T-000053 取り消しで消えた page の番号が使い回され、貼り付けたリンクが別の page を指す
 

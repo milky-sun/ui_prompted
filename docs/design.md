@@ -11,22 +11,35 @@ The only place for design decisions and the data model. **Read it before changin
 
 ## 结构 / Structure
 
-- **形态**: 无构建，浏览器直接打开；多页 + 共享引擎（仍零依赖、离线、本地文件引用，无 CDN）。
-  No build, open in browser; multi-page + shared engine (still zero-dep, offline, local file refs only, no CDN).
-  - `index.html` = 入口选择页（Mobile / Webpage 两卡片，自包含，不依赖共享文件）。卡片显示已保存项目的页名、页数、元素数；**只读** localStorage，键写在 `data-keys`，改键时要同步（`tests/index.js` 会检查）
-  - `mobile_design.html` = 手机端工具（Material 风控件）
-  - `webpage_design.html` = 网页端工具（HTML 元素词汇 + Import HTML）
-  - `sketcher.js` / `sketcher.css` = 共享引擎与样式；`agent_diff.js` / `agent_export.js` = 变更比较与 AI 导出（两页共用）；`html_import.js` = 网页导入（仅 webpage 页加载）
-  - `mcp_server.mjs` = MCP 服务器（Node，不由页面加载）；`tests/run.mjs` = 全部测试
-  - **file:// 下不能用 ES modules**（CORS）→ 一律 classic `<script src>` + 全局作用域；script 标签保持在 body 末尾（引擎顶层直接查 DOM）。
-- **配置驱动 APP_CONFIG**: 每个 design 页在 sketcher.js **之前**内联定义 `window.APP_CONFIG`：
+- **形态**（user 2026-12-30）: 源码按功能拆在 `src/`，成品是**一个** `index.html`，包含入口、手机端、网页端。零依赖、离线，用浏览器直接打开。
+  The source is split by function in `src/`; the product is **one** `index.html` with the entry and both tools. Zero-dep, offline, opened directly.
+  - **`index.html` 由 `node build.mjs` 生成，不要手改。** 改了 `src/` 就要重新生成并一起提交；不一致时 `tests/run.mjs` 会拒绝运行（`node build.mjs --check`）。
+    `index.html` is generated: never edit it. After a change in `src/`, build and commit both; the tests refuse to run while they differ.
+
+| `src/` | 内容 / Contents | 何时执行 / Runs |
+| --- | --- | --- |
+| `shell.html`, `boot.js` | 文档外壳；按网址的 `#mobile` / `#webpage` 选择视图，提供 `loadPart()` / the document, choice of the view, `loadPart()` | 打开时 / at once |
+| `entry/` | 入口选择页。卡片显示已保存项目的页名、页数、元素数；**只读** localStorage，键写在 `data-keys`，改键时要同步（`tests/index.js` 会检查） | 入口 / entry only |
+| `design/` | 两种工具共用的画面与样式；差异由 `APP_CONFIG.shell` 决定 / markup and styles of both tools | 工具 / tools |
+| `config/mobile.js`, `config/webpage.js` | 各自的 `APP_CONFIG`（Material 风控件 / HTML 元素词汇） | 只执行所选的一个 / the chosen one |
+| `engine/01-…17-*.js` | 共享引擎，按文件名顺序拼成**一段**脚本 / the shared engine, joined into **one** script in the order of the names | 工具 / tools |
+| `features/agent_diff.js`, `agent_export.js` | 变更比较与 AI 导出 = part `agent` | 首次点击 For AI / first click |
+| `features/html_import.js`, `html_import_ui.js` | 网页导入 = part `html_import` | 首次点击 Import HTML / first click |
+
+  - `mcp_server.mjs` = MCP 服务器（Node，不在页面里；读取 `src/features/agent_diff.js`）；`tests/run.mjs` = 全部测试，对象是生成的 `index.html`
+  - **延迟执行 / Lazy**: file:// 下不能再加载其他文件，也不能用 ES modules（CORS）。所以每个部分以文本形式放在 `<script type="text/plain" data-part>` 里，由 `loadPart(name)` 在需要时作为普通脚本在全局作用域执行一次。大小不变，省下的是启动时的解析与执行。引擎不能直接调用功能里的函数，要先 `loadPart()`；新增功能时加到 `build.mjs` 的 `PARTS`。
+    Nothing can be fetched under file://, so each part is kept as text and runs once, when `loadPart(name)` asks for it. The engine must call `loadPart()` before it uses a feature.
+  - 一次加载只显示一个视图：全局变量与 DOM 只有一套，切换视图 = 改网址的 `#` 并重新加载。One page load shows one view; another view reloads the page.
+  - HTML 会在 `<script>` 里识别 `<!--`、`<script`、`</script`：生成时写成 `<@…`，执行前还原（`build.mjs` 的 `TAG`）。
+- **配置驱动 APP_CONFIG**: `src/config/` 的文件在引擎**之前**执行，定义 `window.APP_CONFIG`：
+  shell（标题、外框、画布最大宽度、是否有 Import HTML；由 `boot.js` 读取）、
   存储键（storeKey/prefsKey + legacy）、targets/defaultTarget、canvasPresets/defaultCanvas、
   mdFilename/jsonFilename/notePlaceholder、palette（工具栏分组，由 `buildPalette()` 生成进 `#paletteGroups`）、
   `types{}`（每类型：label/w/h/text/color?/textPos?/posPicker?/`draw(g,el)`/`place(el,W,H,x,y)?` 自动吸附）。
   引擎合并为 `TYPES`（include 内置引擎：要访问 project 并递归 drawShapes）；未知类型画灰框 `? type` 兜底（跨页粘贴 md 不崩）。
-- **存储分离**: 每页用自己的键（见下方"数据结构"）。键名不要改，否则读不到已保存的数据。**file:// 的 localStorage 各页共享同一 origin，键不分离会互相覆盖**。
-- **画布外框**: `#frame` + `.frame-phone`（圆角手机壳）/ `.frame-browser`（浏览器窗，`::before` 三圆点）。JS 不引用该 id。
-- **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `sketcher.js` 的 `TYPES`，由各页 `palette` 决定是否显示，`CFG.types` 可覆盖。
+- **存储分离**: 两种工具各用自己的键（见下方"数据结构"）。键名不要改，否则读不到已保存的数据。**两者共享同一 origin，键不分离会互相覆盖**。
+- **画布外框**: `#frame` + `.frame-phone`（圆角手机壳）/ `.frame-browser`（浏览器窗，`::before` 三圆点）。class 由 `boot.js` 按 `APP_CONFIG.shell.frame` 设定。
+- **共享类型 shared types**: select/checkbox/radio/tabs/dialog/toast 定义在 `src/engine/01-types.js` 的 `TYPES`，由各自的 `palette` 决定是否显示，`CFG.types` 可覆盖。
 - **页面模板 templates**: `APP_CONFIG.templates[]` = `{label,name,build(W,H)→元素数组}`，坐标按画布尺寸算。`applyTemplate()`：空页填入，否则新建页。
 
 ## 元素的属性 / Element attributes
@@ -53,19 +66,19 @@ The only place for design decisions and the data model. **Read it before changin
 - **Code 视图**: 可编辑的 Markdown+XML，`buildMarkdown()` 生成、`parseMarkdown()` 解析回模型（双向）。"应用 Apply" 显式回写；解析失败则留在 code 模式并 toast 报错。设计变化时 `render()` 会刷新 Code 视图，有未应用的编辑时除外：从代码以外改动设计的操作（新建/复制/删除/改名页面、设为 Home、模板、画布尺寸、Clear、Import HTML/JSON、agent 修改）先用 `settleCode()` / `settledPage()` 应用这些编辑，代码有错则不执行。新增这类操作时也要先调用。Apply 后停留在原来打开的页面。
 - **Import JSON**: `importProject()` 先检查再替换，可撤销；文件不可用时项目、画面、撤销历史都不变。缺少的 id 与数字由 `repairIds()` 补全。A file that cannot be used changes nothing.
   `render()` refreshes the Code view when the design changes, except over unapplied edits (Import HTML applies them first, and imports nothing if they do not parse).
-- **切字符串 cutting text**: 截断用 `cutText()`，逐字处理用 `graphemes()`（`sketcher.js`）。按下标切会把 emoji 切成半个，PNG 与 Apply 都会失败。
+- **切字符串 cutting text**: 截断用 `cutText()`，逐字处理用 `graphemes()`（`src/engine/02-state.js`）。按下标切会把 emoji 切成半个，PNG 与 Apply 都会失败。
   Shorten with `cutText()`, walk characters with `graphemes()`: half an emoji makes the PNG and Apply fail.
 - **语法高亮 highlighter**: 自写 `highlightCode()`，透明 textarea 叠在高亮 `<pre>` 上。注释先用 `~~CMT{i}~~` 占位再还原。**注意**：不要用 `\x00`/控制字符当占位符——会让文件变成二进制、破坏 grep（曾踩坑）。
 
 ## 交给 agent / Hand-over to agents
 
-- **AI 导出 agent export（Issue #3）**: `agent_export.js`（两页共用，在 sketcher.js 之后加载）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；MCP 读取同一格式。
+- **AI 导出 agent export（Issue #3）**: `src/features/agent_export.js`（两种工具共用）。zip = `ui.json`（真源，`format:"ui_prompted-agent"` + `version`）+ 每页 clean/labeled PNG，靠元素 id 互相引用。**不兼容变更时递增 `AGENT_VERSION`**；MCP 读取同一格式。
   - 与项目 JSON（无损正本）不同，不能 Import。层叠顺序与树的顺序不同时，页面另有 `stacking`（元素名，由后到前），`diff` 的 `order` 以它为准。层级由 `agentTree()` 推断：编组 = 节点，其余归属"完全包含且先绘制的最小容器"（`CONTAINER_TYPES`）。
   - 截图由模型重绘（`pageSvg`），不截画布；SVG 用 `data:` URL 载入（避免 file:// 下污染 canvas）。ZIP 自写（仅存储）。
   - 元素 id 在 Code 视图 Apply 后会重新分配；跨次引用请用 页名 + `name`。
   - 测试教训：headless `--virtual-time-budget` 等不到 PNG 生成，要用 DevTools 协议等待结果。
   - 颜色是否写出由 `colorChosen()` 决定（Markdown 同）：`TYPES[type].color` 没有定义的类型，白色 = 未指定，不写出（部分类型会画自己的默认色，如深色 footer，写白色会与截图矛盾）；有定义的类型（text、heading、link、icon 等）的白色是真的选了白色，要写出。浮层（`FLOATING_TYPES`）不因重叠归为子元素。
-- **增量 changes / 修改提案 edits（Issue #3）**: `agent_diff.js` 由页面（classic script）与 MCP（require）共用，不得依赖 DOM。
+- **增量 changes / 修改提案 edits（Issue #3）**: `src/features/agent_diff.js` 由页面与 MCP（require）共用，不得依赖 DOM。
   - `revision` = 设计内容指纹（不含 id 与截图文件名）。元素先按 `name` 配对，剩余按 id 配对视为改名。
   - 页面基线存 `<storeKey>-agent-base`，在下载包/复制 JSON/复制变更时更新。
   - agent 不直接改设计：`--allow-edits` 时 `propose_edit` 只写 `ui-edits-<revision>.json`（带 `was`），由用户在页面应用；当前值 ≠ `was` 的字段跳过，避免覆盖人的修改。这样不需要浏览器与文件的实时同步，保持"打开即用"。
@@ -73,13 +86,13 @@ The only place for design decisions and the data model. **Read it before changin
 
 ## 导入网页 / Import HTML
 
-- **Import HTML（webpage 页）**: `html_import.js` 把现有网站**拍平**成草图元素（与 flattenInclude 同思想：一次性转换、转完即普通元素）。
+- **Import HTML（webpage 页）**: `src/features/html_import.js` 把现有网站**拍平**成草图元素（与 flattenInclude 同思想：一次性转换、转完即普通元素）。
   - **永远去脚本**（动态部分只取静态标记）；**图片只留框**（去掉 src，保留尺寸属性）；CSS 内联进文档用于布局测量（含 `@import`）；密码框的 `value` 不带入，其他栏位有值时只写 `(value)`。测量文档带 CSP，除 `data:` 外不加载任何资源（不访问网络）。
   - 测量：隐藏 iframe（`sandbox="allow-same-origin"`，宽=目标画布宽 → 座标 1:1）+ **同步 `document.write`**。
     **教训**：重复 srcdoc 导航的 onload 在 headless/后台不可靠；rAF 也可能不触发 → `nextFrame()` 带 setTimeout 兜底（`getBoundingClientRect` 本身强制同步回流，安全）。
   - 映射：广度优先（截断保浅层），上限 300 元素、深度 40（超出会进警告）；表单控件/媒体/hr/table 为叶；nav/fixed-top→`navbar`、footer→`footer`（在文本叶规则**之前**判，否则纯内联链接的 nav 会被当成一行文本）；有底色/边框的文本叶 → rect+text（保框，深底时文字另作元素）；区块级容器发 groupKey（宿主重映射成真 groupId）。
   - **iframe → 页面分离**：主页面放 rect 占位 + `linkTo` 指向子页 `<名>_iframe`（多个 `_iframe_2`…）；srcdoc / 选中文件内的 src 可解析则递归导入（仅一层，更深只留框）；外部 URL 留空页 + note。
-  - 宿主胶水 `applyHtmlImport()`（webpage 页内联）：一次 `snapshot()` → 建页（页名沿用短 hash 唯一化）→ 配真实 id → 按稳定的 `key` 接 linkTo（页名可能重复） → toast 提示 ⌘Z 可撤销。
+  - 宿主胶水 `applyHtmlImport()`（`src/features/html_import_ui.js`）：一次 `snapshot()` → 建页（页名沿用短 hash 唯一化）→ 配真实 id → 按稳定的 `key` 接 linkTo（页名可能重复） → toast 提示 ⌘Z 可撤销。
 
   - **警告**：`res.warnings` 全部列在页面右上的面板（`showImportWarnings()`，由用户关闭；没有警告就不显示）。
   - **用真实页面校准的规则 / Rules tuned on real pages（2026-12-25）**。改规则时用同类页面再比对一次；回归测试在 `tests/import.js`。

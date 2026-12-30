@@ -1,12 +1,12 @@
 // Entry page: what is saved is shown on the cards, and nothing is written. Run by run.mjs.
 (async()=>{const out=[];const ok=(n,c,x)=>out.push((c?"PASS ":"FAIL ")+n+(c?"":" :: "+JSON.stringify(x)));
 try{
- const box=href=>document.querySelector(`a.card[href="${href}"] .saved`), M=box("mobile_design.html"), W=box("webpage_design.html");
+ const box=href=>document.querySelector(`a.card[href="${href}"] .saved`), M=box("#mobile"), W=box("#webpage");
  const page=(name,n,m=0)=>({name,elements:Array(n).fill({}),memos:Array(m).fill({})}), put=(k,pages)=>localStorage.setItem(k,JSON.stringify({pages}));
  // keys must equal those of the design pages
- for(const [href,b] of [["mobile_design.html",M],["webpage_design.html",W]]){
-  const x=new XMLHttpRequest(); x.open("GET",href,false); x.send();
-  const key=n=>(x.responseText.match(new RegExp(n+':\\s*"([^"]+)"'))||[])[1], want=[key("storeKey"),key("storeKeyLegacy")].filter(Boolean).join(" ");
+ for(const [href,b] of [["#mobile",M],["#webpage",W]]){
+  const config=document.querySelector(`script[data-part="${href.slice(1)}"]`).textContent;
+  const key=n=>(config.match(new RegExp(n+':\\s*"([^"]+)"'))||[])[1], want=[key("storeKey"),key("storeKeyLegacy")].filter(Boolean).join(" ");
   ok("keys match "+href,!!key("storeKey")&&b.dataset.keys===want,[b.dataset.keys,want]);
  }
  const [mk,mOld]=M.dataset.keys.split(" "), wk=W.dataset.keys;
@@ -21,6 +21,6 @@ try{
  for(const bad of ["{broken","null","5",'{"pages":5}','{"pages":[null]}','{"pages":[{},{"elements":3}]}','{"pages":[{"name":{"toString":1,"valueOf":1}},{}]}']){ localStorage.setItem(wk,bad); let e=null; try{showSaved()}catch(x){e=x} ok("damaged data does not break the page: "+bad,!e&&!M.hidden,e&&e.message); }
  const all=()=>JSON.stringify(Object.entries(localStorage).sort()), before=all(); showSaved(); ok("reads only",all()===before);
  put(wk,[page("Later",1)]); window.dispatchEvent(new Event("pageshow")); ok("refreshed on return",/Later/.test(W.textContent),W.textContent);
- ok("links",[...document.querySelectorAll("a.card")].map(a=>a.getAttribute("href")).join()==="mobile_design.html,webpage_design.html");
+ ok("links",[...document.querySelectorAll("a.card")].map(a=>a.getAttribute("href")).join()==="#mobile,#webpage");
 }catch(e){out.push("FAIL exception "+e.stack)}
 const d=document.createElement("pre");d.id="RESULT";d.textContent=JSON.stringify({out});document.body.innerHTML="";document.body.appendChild(d);})();

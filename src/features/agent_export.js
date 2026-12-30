@@ -1,6 +1,6 @@
 "use strict";
 // ====================================================================
-// Export for AI agents / 面向 AI agent 的导出（两个 design 页共用，在 sketcher.js 之后加载）
+// Export for AI agents / 面向 AI agent 的导出（两个 design 页共用，首次点击 "For AI" 时才执行）
 //   ui.json      structure tree = source of truth / 结构树 = 真源
 //   screens/*    screenshots    = look reference  / 截图 = 观感参考
 // Both carry the same element ids. 两者用同一套元素 id 互相引用。
@@ -272,9 +272,7 @@ function copyScreenshot() {
   navigator.clipboard.write([new ClipboardItem({ "image/png": pagePng(page, false) })])
     .then(() => toast("Copied screenshot of this page"), () => save().catch(fail));
 }
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest('[data-act="agent"]');
-  if (!btn) return;
+function openAgentMenu(btn) {       // called by the toolbar / 由工具栏调用
   if (mode === "code" && codeDirty) { toast("Apply your code edits first"); return; }
   const b = btn.getBoundingClientRect();
   openPopmenu(b.left, b.bottom + 4, [
@@ -289,4 +287,4 @@ document.addEventListener("click", (e) => {
     { sep: true },
     { label: "✎ Apply agent edits…", action: () => editsInput.click() },
   ]);
-});
+}
