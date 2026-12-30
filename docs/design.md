@@ -31,6 +31,8 @@ The only place for design decisions and the data model. **Read it before changin
     Nothing can be fetched under file://, so each part is kept as text and runs once, when `loadPart(name)` asks for it. The engine must call `loadPart()` before it uses a feature.
   - 一次加载只显示一个视图：全局变量与 DOM 只有一套，切换视图 = 改网址的 `#` 并重新加载。One page load shows one view; another view reloads the page.
   - HTML 会在 `<script>` 里识别 `<!--`、`<script`、`</script`：生成时写成 `<@…`，执行前还原（`build.mjs` 的 `TAG`）。
+- **依赖方针 / Dependencies**: 1) 能自写就自写；2) 必须用 OSS 时贴入并固定版本（vendoring，注明出处、版本、许可证）；3) 运行时不引用 CDN、不加载外部文件：否则离线不可用，还有 CDN 故障、版本漂移、需要 SRI 的问题。
+  Write it ourselves if possible; otherwise vendor a fixed version with origin and license; never load anything from outside at run time.
 - **配置驱动 APP_CONFIG**: `src/config/` 的文件在引擎**之前**执行，定义 `window.APP_CONFIG`：
   shell（标题、外框、画布最大宽度、是否有 Import HTML；由 `boot.js` 读取）、
   存储键（storeKey/prefsKey + legacy）、targets/defaultTarget、canvasPresets/defaultCanvas、
@@ -127,6 +129,9 @@ The only place for design decisions and the data model. **Read it before changin
   Every type draws its color and opacity, because the outputs state them. The test covers every type.
 - **双击与右键 / Double click and right click**: 画布在 `pointerdown` 时捕获指针并重绘元素，被按下的节点消失后浏览器不发送 `click` / `dblclick`。所以双击用 `mouseup` 的 `detail === 2`（第二次按下变成拖动时也是 2，要用 `press` 排除），事件所指的元素用 `elementOf(e)` 查找。合成事件看不出这个问题，要用真实鼠标输入测试（`tests/run.mjs` 的 `alone()`）。
   The browser sends no click or dblclick for a node that was redrawn while pressed: use the count of `mouseup` and `elementOf(e)`, and test with real mouse input.
+- **文字编辑框与属性面板 / Text editor and panel**: 编辑框失去焦点时，如果面板仍显示同一元素，只同步 Text 字段，不重建面板；否则正在按下的控件会消失，第一次点击无效。When the editor closes, the panel is not rebuilt while it shows the same element, or the press that closed it is lost.
+- **双击组内元素 / Double click in a group**: 只选中该元素，这是有意的：文字属于单个元素。单击组内其他元素，会重新选中整组。It selects that one element on purpose: a text belongs to one element; a click on another member selects the whole group again.
+- **已知限制 / Known limit**: 在代码中互换页名并 Apply，之后复制，再撤销 Apply，然后粘贴：链接按页名查找，会指向另一页。需要连续做这四步，很少见，因此不处理；粘贴后可在 Link to page 中改正。Exchange page names in the code, Apply, copy, undo the Apply, paste: the link is found by name and points to the other page. It takes all of these steps in a row, so it stays; correct it under "Link to page".
 - **颜色写法**: `migrate()` 把颜色统一为小写，因为白色按 `"#ffffff"` 比较。Colors are kept in small letters.
 - **透明度 fade**: `fade` 的类型画在单独的组里变淡；注释、链接、固定等标记不受影响。The signs on an element do not fade with it.
 - **底色上的文字颜色 text on a fill**: 画在 `el.color` 上的文字一律经 `ink(el, 默认色)`：白色比默认色更易读（深色底）时用白色，否则不变。PNG 走同一段绘制代码。新类型也要这样写（`tests/app.js` 会检查所有类型）。

@@ -288,13 +288,35 @@
 
 ### T-000055 文字の編集中に右の Properties を操作すると、最初の 1 回が効かない
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 95
 - origin: `found`
 - body: T-000043 の判定で見つけた。(1) キャンバスの編集欄が開いているときに Properties の Delete や Note を押すと、編集欄が閉じて Properties が作り直され、押したことが失われる。もう一度押せば効く。(2) ページの名前を入れ替えて Apply し、コピーして Undo してから貼り付けると、リンクが別の page を指す（まれ。以前から）。(3) グループの中の要素を 2 回押すと、その 1 つだけが選ばれる
 - acceptance: (1) は 1 回で効くことを実際のマウス入力のテストで確かめる。(2)(3) は直すか、そのままにする理由が docs/design.md にある。node tests/run.mjs がすべて通る
-- hold: `next-run`
 - SoT: src/engine/10-drag.js, src/engine/08-props.js
+- note 2026-12-31: user の確認 2026-12-31: 普通のブラウザで、ダブルクリックの編集・日本語入力の変換確定・右クリックのメニューの 3 つとも OK（T-000043 の残りの確認）
+- result 2026-12-31: (1) 編集欄が閉じるとき、同じ要素を表示中なら Properties を作り直さない。Note と Delete を両ページで実際のマウス入力でテスト（直す前は赤）。(2)(3) はそのままにする理由を docs/design.md に書いた。別の agent が満たす・後戻りなしと判定（HEAD と 85 通りの操作を比較）
+
+### T-000056 CLAUDE.md を短くし、設計の決めは docs/design.md の引用にする
+
+- status: `open`
+- blockedBy: `—`
+- order: 128
+- origin: `user`
+- body: user の指示 2026-12-31: 設計の決めなどは、読み込まないと壊れる・手戻りが大きい項目以外、設計文書を引用する形にする
+- acceptance: CLAUDE.md に残る設計の項目は、読まないと壊れるか手戻りが大きいものだけで、詳細は docs/design.md を引用している。以前の CLAUDE.md の規則が、CLAUDE.md か docs/design.md のどちらかに全部ある
+- SoT: CLAUDE.md, docs/design.md
+
+### T-000057 Opacity を 1 回押して変えると、その変更だけを undo で戻せない
+
+- status: `open`
+- blockedBy: `—`
+- order: 129
+- origin: `found`
+- body: T-000055 の判定で見つけた。以前からある。要素を選び、Opacity のつまみの列を 1 回押して undo しても、透明度が戻らない。値が変わった後に「変更前」の状態を記録しているらしい（イベントの順序は未確認）。あわせて見る: Constraint や Link の選択欄にフォーカスがあるとき、矢印キーで要素が 1px 動く（headless で確認。普通のブラウザでは未確認）
+- acceptance: Opacity を 1 回押した変更が、undo 1 回で元に戻る。選択欄にフォーカスがあるとき、矢印キーで要素が動かない。どちらも両ページで実際の入力のテストがある。node tests/run.mjs がすべて通る
+- hold: `next-run`
+- SoT: src/engine/16-keyboard.js, src/engine/08-props.js
 
 ## Finished (swept to tasks-archive.md at the start of the next session)

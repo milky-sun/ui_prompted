@@ -2551,7 +2551,11 @@ function editTextInline(el) {
       undoStack.splice(0, Infinity, ...undos); redoStack.splice(0, Infinity, ...redos);
     }
     save();
-    inp.remove(); inlineEditor = null; renderCanvas(); renderProps();
+    inp.remove(); inlineEditor = null; renderCanvas();
+    // The editor may close because something in the panel is being pressed: the panel is not built anew then, or the press is lost.
+    // 可能正是因为按下了属性面板里的控件才关闭：此时不能重建面板，否则这次按下会丢失
+    const field = $("#pText"), sel = selObjs();
+    if (field && selection.kind === "el" && sel.length === 1 && sel[0] === el) field.value = el.text; else renderProps();
   };
   inp.addEventListener("keydown", (ev) => {
     ev.stopPropagation();
