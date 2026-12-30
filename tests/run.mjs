@@ -21,7 +21,7 @@ if (!CHROME) { console.error("No browser found; set CHROME"); process.exit(2); }
 const hits = [], net = http.createServer((q, a) => { a.setHeader("Access-Control-Allow-Origin", "*"); if (q.url === "/log") a.end(JSON.stringify(hits)); else { hits.push(q.url); a.end(); } });
 // Nothing waits longer than the limit (a page can hang), and the temporary folder goes also when the run is stopped.
 // 任何等待都不超过时限（页面可能卡死）；中途停止时也会删除临时文件夹。
-const LIMIT = (+process.env.TEST_LIMIT || 50) * 1000, browsers = new Set();
+const LIMIT = (+process.env.TEST_LIMIT || 80) * 1000, browsers = new Set();
 const limit = new Promise((_, rej) => setTimeout(() => rej(new Error(`not finished after ${LIMIT / 1000} s`)), LIMIT).unref());
 limit.catch(() => {});
 async function cleanUp() {
@@ -66,12 +66,12 @@ async function inBrowser(view, script) {
     + `<script>${parts.map(p => `loadPart("${p}");`).join("")}</script><script src="${pathToFileURL(path.join(HERE, script + ".js"))}"></script>` + built.slice(end));
   return withTab(key, async (send, value) => {
     await send("Page.navigate", { url: pathToFileURL(file).href + (view && "#" + view) });
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 500; i++) {   // a busy machine needs more than 30 s for the import tests / 机器繁忙时导入测试超过 30 秒
       const v = await value('document.querySelector("#RESULT")?.textContent || ""');
       if (v) return JSON.parse(v);
       await new Promise(r => setTimeout(r, 150));
     }
-    return { out: ["FAIL no result after 30 s"] };
+    return { out: ["FAIL no result after 75 s"] };
   });
 }
 // The built file as it is, alone in a folder: both views, data saved earlier, and features that wait for their first use
@@ -112,6 +112,27 @@ async function alone() {
       ok(view + ": the note takes the first press while the text is edited", await value("project.pages[0].elements[0].note") === "hint" && await text() === "P1" && await value('document.querySelector("#pText").value') === "P1" && !await editing(), await value("JSON.stringify(project.pages[0].elements[0])"));
       await value("undo()"); ok(view + ": the note and the text are two steps to undo", await text() === "P1" && !await value("project.pages[0].elements[0].note"), await text()); await value("undo()"); ok(view + ": then the text", await text() === "Kept", await text());
       await edit("P2"); await value('document.querySelector("#pDelete").scrollIntoView()'); await mouse(await at("#pDelete"), "left", 1); ok(view + ": Delete takes the first press while the text is edited", await value("project.pages[0].elements.length") === 0); await value("undo()"); ok(view + ": undo brings the edited element back", await text() === "P2", await value("project.pages[0].elements.length")); await value("undo()");
+      // controls that change with the press itself: every press is one step, and the undo key works while they have the focus
+      // 按下即改变的控件：每次按下是一步，且控件持有焦点时撤销键仍有效
+      const undoKey = async () => { for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 }); };
+      const one = (k) => value(`project.pages[0].elements[0].${k}`), pick = () => value('setSel("el", [project.pages[0].elements[0].id]); render(); document.querySelector("#pOp").scrollIntoView({ block: "center" }); undoStack.length'), track = async (part) => JSON.parse(await value(`(() => { const r = document.querySelector("#pOp").getBoundingClientRect(); return JSON.stringify([r.x + r.width * ${part}, r.y + r.height / 2]); })()`));
+      const op0 = await one("opacity"), n0 = await pick();
+      await mouse(await track(.25), "left", 1); const op1 = await one("opacity"); await undoKey(); ok(view + ": Opacity: one press, one undo", op1 < .5 && await one("opacity") === op0 && await value("undoStack.length") === n0, [op0, op1, await one("opacity"), await value("undoStack.length") - n0]);
+      await pick(); await mouse(await track(.25), "left", 1); await mouse(await track(.75), "left", 1); await undoKey(); ok(view + ": Opacity: a second press is a step of its own", await one("opacity") === op1, await one("opacity")); await value("undo()");
+      await pick(); { const [x, y] = await track(.25), go = (type, x, buttons) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 }); await go("mousePressed", x, 1); for (const d of [10, 20, 30]) await go("mouseMoved", x + d, 1); await go("mouseReleased", x + 30, 0); } ok(view + ": Opacity: a drag is one step", await one("opacity") > op1 && await value("undoStack.length") === n0 + 1, await value("undoStack.length") - n0); await undoKey(); ok(view + ": Opacity: undone as a whole", await one("opacity") === op0, await one("opacity"));
+      await mouse(await at("#elLayer .el"), "left", 1, 2); await value('document.querySelector("#pOp").scrollIntoView({ block: "center" })'); await mouse(await track(.25), "left", 1); ok(view + ": Opacity: pressed while the text is edited", await one("opacity") === op1 && await value("undoStack.length") === n0 + 1, await value("undoStack.length") - n0); await undoKey(); ok(view + ": and undone", await one("opacity") === op0, await one("opacity"));
+      await pick(); await value('document.querySelector("[data-state]").scrollIntoView({ block: "center" })'); await mouse(await at("[data-state]"), "left", 1); await mouse(await at("[data-state]"), "left", 1); ok(view + ": a box ticked and cleared is two steps", await value("undoStack.length") === n0 + 2, await value("undoStack.length") - n0); await undoKey(); ok(view + ": the undo key works on a box", await one("states.length") === 1, await one("states.length")); await value("undo()");
+      await pick(); await mouse(await at("#opacity"), "left", 1); await mouse(await at("#opacity"), "left", 1); const [tx, ty] = await at("#opacity"); await mouse([tx - 15, ty], "left", 1); ok(view + ": toolbar Opacity: every press that changes is one step", await value("undoStack.length") === n0 + 2, await value("undoStack.length") - n0); await undoKey(); await value('setSel("el", [project.pages[0].elements[0].id]); render()'); await undoKey(); ok(view + ": toolbar Opacity: undone", await one("opacity") === op0, await one("opacity"));
+      // a number typed and not yet confirmed, then another control: two steps / 输入数字未确认就按另一控件：两步
+      const fill = async (q, t) => { await value(`document.querySelector("${q}").scrollIntoView({ block: "center" })`); await mouse(await at(q), "left", 1); await value(`document.querySelector("${q}").select()`); await send("Input.insertText", { text: t }); };
+      const xs = await one("x");
+      for (const [what, where, undone] of [["a box", () => at("[data-state]"), async () => await one("states.length") === 0], ["Opacity", () => track(.25), async () => await one("opacity") === op0], ["toolbar Opacity", () => at("#opacity"), async () => await one("opacity") === op0]]) {
+        await pick(); await fill("#pX", "55"); await mouse(await where(), "left", 1); const did = !await undone(), n = await value("undoStack.length") - n0; await undoKey();
+        ok(view + ": X typed, then " + what + ": undone one by one", did && n === 2 && await one("x") === 55 && await undone(), [did, n, await one("x")]); await value("undo()"); ok(view + ": and then X, after " + what, await one("x") === xs && await value("undoStack.length") === n0, await one("x"));
+      }
+      await pick(); await fill("#pNote", "abc"); await mouse(await at("#pConstraint"), "left", 1); await press("Escape", 27); ok(view + ": a list opened after a note adds no step", await value("undoStack.length") === n0 + 1, await value("undoStack.length") - n0); await value("undo()");
+      await value("clearSel(); render()"); const cw0 = await value("project.pages[0].canvasW"); await fill("#cpW", "777"); await mouse(await at("#opacity"), "left", 1); ok(view + ": the canvas width typed before a press is kept", await value("project.pages[0].canvasW") === 777 && await value("undoStack.length") === n0 + 1, [await value("project.pages[0].canvasW"), await value("undoStack.length") - n0]); await value("undo()"); ok(view + ": and undone", await value("project.pages[0].canvasW") === cw0);
+      await pick(); await value('document.querySelector("#pConstraint").focus()'); const x1 = await one("x"); await press("ArrowRight", 39); ok(view + ": arrow keys in a list do not move the element", await one("x") === x1, await one("x")); await value("document.activeElement.blur()"); await press("ArrowRight", 39); ok(view + ": arrow keys still move it otherwise", await one("x") === x1 + 1, await one("x")); await value("undo(); if (project.pages[0].elements[0].constraint !== 'flexible') undo()");
       await mouse(await at("#elLayer .el"), "right", 1); ok(view + ": a right click opens the menu of the element", /Duplicate/.test(await menu()), await menu()); await press("Escape", 27);
       await value('project.pages[0].memos.push({ id: "m9", x: 10, y: 10, w: 180, h: 70, text: "over it" }); render()'); await mouse(await at("#memoLayer .memo-card"), "left", 1, 2); ok(view + ": a memo in front is not looked through", !await editing()); await value("project.pages[0].memos = []; clearSel(); render()");
       ok(view + ": features have not run", await type("AgentDiff") === "undefined" && await type("HtmlImport") === "undefined" && await value('!document.querySelector("#htmlFiles")'));

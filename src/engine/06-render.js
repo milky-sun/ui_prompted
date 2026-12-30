@@ -35,10 +35,6 @@ function applyStyleToSelection(key, val) {
 }
 $("#fillColor").addEventListener("input", (e) => applyStyleToSelection("color", e.target.value));
 $("#opacity").addEventListener("input", (e) => applyStyleToSelection("opacity", parseFloat(e.target.value)));
-// capture pre-edit state on focus; flushed only if an actual change happens / 聚焦记前态，改动才入栈
-["#fillColor", "#opacity"].forEach(s => $(s).addEventListener("focus", () => {
-  if (selection.kind === "el" && selection.ids.length) editSnap = JSON.stringify(project);
-}));
 
 function syncCanvasControls() {
   const p = activePage();

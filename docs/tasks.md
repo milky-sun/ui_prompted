@@ -311,13 +311,13 @@
 
 ### T-000057 Opacity を 1 回押して変えると、その変更だけを undo で戻せない
 
-- status: `open`
+- status: `done`
 - blockedBy: `—`
 - order: 129
 - origin: `found`
 - body: T-000055 の判定で見つけた。以前からある。要素を選び、Opacity のつまみの列を 1 回押して undo しても、透明度が戻らない。値が変わった後に「変更前」の状態を記録しているらしい（イベントの順序は未確認）。あわせて見る: Constraint や Link の選択欄にフォーカスがあるとき、矢印キーで要素が 1px 動く（headless で確認。普通のブラウザでは未確認）
 - acceptance: Opacity を 1 回押した変更が、undo 1 回で元に戻る。選択欄にフォーカスがあるとき、矢印キーで要素が動かない。どちらも両ページで実際の入力のテストがある。node tests/run.mjs がすべて通る
-- hold: `next-run`
 - SoT: src/engine/16-keyboard.js, src/engine/08-props.js
+- result 2026-12-31: つまみ・色・チェック欄・選択欄は、押した時点の状態を「変更前」とする。文字の欄だけが undo のキーを自分で使う。選択欄の矢印キーで要素は動かない。上のツールバーの Color と Opacity も同じ仕組みにした。別の agent が受入条件の動作を満たすと判定し、数値を打った直後に別の欄を押すと undo 1 回で両方戻る後戻りを見つけたので、入力中の欄を先に確定するよう直してテストを足した（直す前は赤）。直した後の再判定はしていない。Import HTML のテストの待つ上限を 30 秒から延ばした（負荷が高いと 40 秒ほどかかる）
 
 ## Finished (swept to tasks-archive.md at the start of the next session)
