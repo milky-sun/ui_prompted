@@ -26,7 +26,7 @@ The only place for design decisions and the data model. **Read it before changin
 | `features/agent_diff.js`, `agent_export.js` | 变更比较与 AI 导出 = part `agent` | 首次点击 For AI / first click |
 | `features/html_import.js`, `html_import_ui.js` | 网页导入 = part `html_import` | 首次点击 Import HTML / first click |
 
-  - `mcp_server.mjs` = MCP 服务器（Node，不在页面里；读取 `src/features/agent_diff.js`）；`tests/run.mjs` = 全部测试，对象是生成的 `index.html`
+  - `mcp_server.mjs` = MCP 服务器（Node，不在页面里；读取 `src/features/agent_diff.js`）；`tests/run.mjs` = 全部测试，对象是生成的 `index.html`；`tests/compare_import.mjs` = 比较网页导入的前后结果；两者共用 `tests/browser.mjs`
   - **延迟执行 / Lazy**: file:// 下不能再加载其他文件，也不能用 ES modules（CORS）。所以每个部分以文本形式放在 `<script type="text/plain" data-part>` 里，由 `loadPart(name)` 在需要时作为普通脚本在全局作用域执行一次。大小不变，省下的是启动时的解析与执行。引擎不能直接调用功能里的函数，要先 `loadPart()`；新增功能时加到 `build.mjs` 的 `PARTS`。
     Nothing can be fetched under file://, so each part is kept as text and runs once, when `loadPart(name)` asks for it. The engine must call `loadPart()` before it uses a feature.
   - 一次加载只显示一个视图：全局变量与 DOM 只有一套，切换视图 = 改网址的 `#` 并重新加载。One page load shows one view; another view reloads the page.
@@ -99,6 +99,8 @@ The only place for design decisions and the data model. **Read it before changin
   - **警告**：`res.warnings` 全部列在页面右上的面板（`showImportWarnings()`，由用户关闭；没有警告就不显示）。
   - **用真实页面校准的规则 / Rules tuned on real pages（2026-12-25）**。改规则时用同类页面再比对一次；回归测试在 `tests/import.js`。
     Compare again with pages of these kinds when changing a rule; regression tests are in `tests/import.js`.
+  - **改规则之后要做的比较 / After changing a rule**: `node tests/compare_import.mjs`（约 10 秒）把 `tests/import_samples.mjs` 的常见写法分别交给上一个 commit 和现在的 `index.html`，列出差异，框在前。测试全部通过也要逐条看：以前的倒退都没有被测试发现。要修正的写法先加进样本；也可以把保存的真实页面作为参数。它不检查 Markdown 往返与 PNG。
+    It lists what differs between the last commit and now, boxes first. Look at every line even when all tests pass: they missed all earlier regressions. Add the form you repair to the samples first; saved real pages can be given as arguments. It does not check the way through Markdown and PNG.
 
 | 页面 / Page | 误判 / Wrong mapping | 规则 / Rule now |
 | --- | --- | --- |
