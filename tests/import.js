@@ -21,6 +21,11 @@ try{
  L=await els("<p>Hi</p>","body{background:#222;color:#fff}"); ok("dark page background",L[0].type==="rect"&&L[0].color==="#222222"&&L[0].w===1280&&of(L,"text")[0].color==="#ffffff",L);
  L=await els("<pre style='background:#111;color:#eee;padding:8px'>code</pre>"); ok("text on a dark box is readable",of(L,"rect")[0]?.text===""&&of(L,"text")[0]?.color==="#eeeeee",L);
  L=await els("<h1 style='text-align:center'>Mid</h1>"); ok("alignment",L[0].textPos==="mc",L);
+ // links inside a sentence: the text stays whole, and what is lost is said
+ {const said=async b=>{const r=await load(b); return [r.warnings.filter(w=>/link\(s\) inside a text/.test(w)).join(), r.pages[0].elements.length];};
+  let [w,n]=await said("<p>See <a href=/a>this</a> and <a href=/b>that</a> now.</p><ul><li>By <a href=/c>someone</a></li></ul>"); ok("links in sentences: reported with their number",/^3 link/.test(w)&&n===2,[w,n]);
+  [w]=await said("<p style='width:200px'>Send me <input size=4> letters about <a href=/a>products</a>, prices and all the rest of it</p>"); ok("links in a wrapped sentence with a control: reported",/^1 link/.test(w),w);
+  [w]=await said("<a href=/a>Alone</a><div><a href=/b>One</a> | <a href=/c>Two</a></div><p>No link, <a>no address</a>, <a href=/h hidden>hidden</a></p><a href=/d>A <b>bold</b> one</a>"); ok("links that keep their address: not reported",w==="",w);}
  // markup outside the tuned pages
  const S=L=>L.map(e=>e.type+":"+e.text).join("|");
  L=await els("<p><label for=u>Username</label><br><input id=u style='width:300px;height:40px'></p>"); ok("form field in <p>",S(L)==="text:Username|input:"&&L[0].h<30,L);

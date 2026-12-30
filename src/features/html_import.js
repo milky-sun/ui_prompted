@@ -606,7 +606,9 @@
       blanked.forEach(([n, data]) => { n.data = data; });
       return { fg: first || fg, t };
     };
-    let gradients = 0, longTexts = 0, signs = 0;
+    let gradients = 0, longTexts = 0, signs = 0, innerLinks = 0;
+    // links in a sentence: one text has room for one address at most / 句子中的链接：一段文字放不下多个地址
+    const countLinks = (node) => { if (!node.closest("a")) innerLinks += [...node.querySelectorAll("a[href]")].filter(a => isShown(a) && textOf(a, 9)).length; };
     const clip = (t) => { if (t.length > 120) longTexts++; return cutText(t, 120); };
 
     // a box is only visible if it differs from what is behind it / 与背后颜色相同的底色等于看不见
@@ -809,6 +811,7 @@
         })));
       if (wholeText || (!apart && isTextLeaf(node))) {
         const { fg, t } = seenText(node, cs, n => textOf(n, Infinity)), text = clip(t);
+        if (text) countLinks(node);
         if (wholeText) node.querySelectorAll(MEDIA).forEach(n => {
           if (!n.parentElement.closest("svg")) queue.push({ node: n, depth: depth + 1, groupKey, bg });
         });
@@ -864,6 +867,7 @@
           x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
         }
         const { fg, t } = seenText(node, cs, labelText);
+        if (t) countLinks(node);
         if (t) push(makeEl(node.closest(H_ANY) ? "heading" : "text", node, cs, { x: x0 + sx, y: y0 + sy, w: x1 - x0, h: y1 - y0 }, gk,
           Object.assign({ text: clip(t) }, fg)));
         node.querySelectorAll(EMBEDS + ", " + MEDIA).forEach(n => {
@@ -888,6 +892,7 @@
 
     if (truncated) warnings.push("Truncated at " + maxElements + " elements — page is large, deeper details were omitted");
     if (longTexts) warnings.push(longTexts + " text(s) longer than 120 characters were cut");
+    if (innerLinks) warnings.push(innerLinks + " link(s) inside a text kept their words but not their address");
     if (gradients) warnings.push(gradients + " text(s) filled with a gradient or an image got one plain color");
     if (signs) warnings.push(signs + " sign(s) standing between elements, such as | or →, were left out");
     if (tooDeep) warnings.push(tooDeep + " part(s) nested deeper than " + MAX_DEPTH + " levels were skipped");
