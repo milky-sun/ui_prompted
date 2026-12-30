@@ -39,15 +39,20 @@
 
 ### T-000035 round-review（2026-12-26、code-only）で見つかった害を直す
 
-- status: `blocked`
-- blockedBy: `user`
-- pending: `T-000035-1.md`
+- status: `done`
+- blockedBy: `—`
 - order: 30
 - origin: `review`
 - body: commit 2f12bea の製品コードを、コードだけを見る視点で調べた。どれも headless Chrome で再現済み。色と CSS の 2 件は T-000034 に足した
 - acceptance: 子の task がすべて done になり、直した所だけをもう一度 1 視点で見て、害が無い
 - note 2026-12-26: 直す計画: 原因は 3 つ。(A) 保存と取り込みの入口で確かめていない（T-000036・T-000038）、(B) 読み取れないものを黙って捨てる（T-000037・T-000040・T-000042）、(C) 操作や出力の道ごとに扱いが違う（T-000039・T-000041）。順は order のとおり、データが失われるものを先にする。B は「捨てるなら必ず知らせる」を design.md の決まりにしてから直す。確かめ方: 各 body の例を先にテストにして、今のコードで赤になることを見てから直す
 - progress 2026-12-26: whether to look at the last repairs once more before closing (pending-decision/T-000035-1.md)
+- note 2026-12-30: user の裁定 2026-12-30: A（直した所だけを 1 視点で 1 回見直してから閉じる）。理由: 過去 2 回の見直しは、どちらも直前の修正が作った害を見つけた。対象は 35c6bb5..8c684d0、視点は code-only
+- progress 2026-12-30: A: 直した所だけを 1 回見直してから閉じる
+- progress 2026-12-30: 2026-12-30 の見直し（35c6bb5..8c684d0、code-only）で、後戻りの害が 2 件見つかった。子として起票して直す
+- note 2026-12-30: 直す計画（2026-12-30）: 2 件は原因が別。(1) 番号は来源ごとに、これまで出した最大より先だけを使う（Undo で戻さない）。来源が同じなら番号は同じ page、という design.md の前提をコードで成り立たせる。(2) body を 1 つの文か全部別々かの二択で扱うのが原因。body の中を br と block で行に分け、折り返す行だけを 1 つの文字にし、残りは別々にする。確かめ方: 例を先にテストにして赤を見てから直し、別の agent が判定する
+- note 2026-12-30: user の裁定 2026-12-30: 見直しで見つかった 2 件のうち、T-000053 は直し、T-000054 は既知の制限として直さない。害の基準を docs/review-profile.md に足した。これで閉じる
+- result 2026-12-30: 直した所だけを 1 視点で見直し、2 件見つけた。T-000053 は直して別の agent が満たすと判定、T-000054 は user の裁定で既知の制限とした。新しい基準で残る害は 0 件
 
 ### T-000036 2 つのタブで開くと、何も変えていない古いタブを閉じたときに、新しい保存が上書きされる
 
@@ -226,6 +231,8 @@
 - hold: `next-run`
 - SoT: html_import.js
 - note 2026-12-26: 判定役が見つけた残り（警告は出る）: body の直下で <mark>one</mark>, <mark>two</mark>. のように色つきの語を記号だけでつなぐと、記号が落ちて箱に分かれる。flex の body が → と <br> だけだと空になる
+- note 2026-12-30: 2026-12-30: user の裁定により、実際のページで確認できたものだけを直す。公開ページ 20 件で数えると、(4) 文の中のリンクの行き先が消える形に当たりうる文は 329 件あり、最も多い。始めるときは (4) を先にし、ほかは実際のページにあるかを数えてから決める
+- note 2026-12-30: user の裁定 2026-12-30: 下書きなので、大事なのは文字より枠の配置。上の note の (4) を先にする案は取り消す。枠の位置・大きさ・抜けに関わるものを先にする
 
 ### T-000051 Import HTML の結果を、変更の前後で比べる入力集を作る
 
@@ -237,5 +244,43 @@
 - acceptance: よくある書き方の HTML 30 件以上について、前の commit と今の結果の違いを 1 つの命令で一覧でき、わざと入れた後戻りがその一覧に出る。依存は増やさない
 - hold: `next-run`
 - SoT: tests/import.js
+
+### T-000052 開発用のコードを機能ごとに分け、1 つの HTML に build する
+
+- status: `open`
+- blockedBy: `—`
+- order: 80
+- origin: `user`
+- body: user の裁定 2026-12-30: 開発しやすくするためにコードを分けてよい。ただし最終成果物は 1 つの HTML に build する。分けるなら機能ごとにし、遅延読み込み（lazy loading）をしやすくする。今は index・mobile_design・webpage_design の 3 つの HTML と、共有の JS 4 つ・CSS 1 つを、build なしで直接開く。考える点: (1) 3 つの HTML を 1 つにまとめる（入口で Mobile / Webpage を選ぶ）。(2) file:// では外の file を後から読めないので、遅延読み込みは、HTML の中に実行しない形で埋めた機能（Import HTML、AI export など）を、初めて使うときに評価する形になる。(3) localStorage の鍵は変えず、以前の保存を読めるようにする。(4) build の道具も自作し、依存を増やさない。(5) agent_diff.js は MCP（Node）も読む
+- acceptance: build の命令 1 つで、外の file を参照しない HTML が 1 つできる。その HTML だけを別の folder に置いて file:// で開き、Mobile と Webpage の両方が使え、以前の鍵の保存データが読める。Import HTML と AI export のコードは、初めて使うまで評価されない。node tests/run.mjs が build した HTML に対してすべて通る。元のコードと成果物がずれたら検査が赤になる。docs/design.md・README.md・CLAUDE.md が新しい形と一致する
+- SoT: docs/design.md, README.md, CLAUDE.md
+
+### T-000053 取り消しで消えた page の番号が使い回され、貼り付けたリンクが別の page を指す
+
+- status: `done`
+- blockedBy: `—`
+- order: 126
+- parent: `T-000035`
+- origin: `review`
+- body: sketcher.js の nextId・pasteSel（8c684d0）。T-000045 の修正による後戻り。page Landing を作り、Home のボタンをリンクしてコピーし、Undo を 2 回して page Dashboard を作り、貼り付けると、リンクが Dashboard を指す。知らせも出ない。Undo が project.seq も戻すので、消えた page と同じ番号が次の page に付く
+- acceptance: 例の手順でリンクが外れ、Landing が無いと知らせる。Undo・Redo・Apply をまたいでも、同じ来源の中で番号が使い回されない。別の project を読み込んだ後の貼り付けは番号でなく名前で探すことも、テストで確かめる。直す前のコードで赤になる。node tests/run.mjs がすべて通る
+- SoT: sketcher.js, docs/design.md
+- result 2026-12-30: 番号は来源ごとに一度しか使わない（nextId の issued）。別の agent の乱数操作 1,250 手で、同じ番号が別の page を指した回数は 0（直す前は 264）。条件を逆にするとテストが赤になる。judged met
+
+### T-000054 body に直接書いた、リンク入りの折り返す文が、重なった断片になる
+
+- status: `dropped`
+- blockedBy: `—`
+- alternative: body 直下の折り返す文を、行ごとに 1 つの文字にまとめる
+- reason: user の裁定 2026-12-30: Import HTML は既存の HTML から下書きを作る機能で、実際のページで確認できた食い違いだけを直す。公開ページ 20 件では、リンクか入力欄が混ざる文 332 件のうち body 直下の文は 0 件。2 回直したが、どちらも別の後戻りを作ったので取り消した。既知の制限として design.md に書いた
+- revisit: 実際に取り込むページで、この重なりに困ったとき
+- order: 127
+- parent: `T-000035`
+- origin: `review`
+- body: html_import.js の walkDom の apart（8c684d0）。T-000047 の修正による後戻り。幅 390 で <body>This page has moved. Please go to <a href=new.html>the new address</a> and update your bookmarks. を取り込むと、前半・後半・リンクの 3 つに分かれ、行全体の四角が重なる。b と br を含む長い文、文中の img・input・inline-block の span でも同じ
+- acceptance: 例の文がどれも、重ならない、文の順どおりの文字になる。1 行に収まる文、br で区切ったリンクの一覧、並んだラベルは今までどおり別々のまま。直す前のコードで赤になるテストがある。node tests/run.mjs がすべて通る
+- SoT: html_import.js
+- note 2026-12-30: 1 回目の判定（2026-12-30）: 満たさない。後戻り 3 件: (1) sup・code・radio など高さの違う部品を 2 行と数え、1 行の文のリンクが消える・ラベルが二重になる。(2) font・閉じ忘れの b などの中の見出しや一覧が 1 つの文字につぶれる。(3) body が透明だと位置がずれる。直し方: 折り返しの推測でなく、実際に四角が重なる行だけをまとめる。中に block や br がある要素は行に入れない。透明な body では、まとめない
+- note 2026-12-30: 2 回目の判定（2026-12-30）: 1 回目の後戻り 3 件は直った。まだ満たさない: (1) HEAD からの直し残し: 両側とも 2 行以上の文が隣り合うと 1 行分重なる。overlap() が縦の重なりに低い方の高さの半分を求めるため。(2) 後戻り: 折り返す文の後の <input id><label for> で、ラベルの文字が文と radio・checkbox の両方に出る。isControl が label for を見ていない。(3) 後戻り、まれ: 折り返す文の中の透明な文字が出る。直す案: (1) 1 行分の高さと比べる。(2) label.control を見る。(3) 見えない文字を読まない。逆にしても赤にならない条件が 14 あり、縦の重なりもその 1 つ。この方式で続けるかを user に聞く
 
 ## Finished (swept to tasks-archive.md at the start of the next session)

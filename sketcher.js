@@ -150,10 +150,15 @@ function xmlSafe(s) { return String(s == null ? "" : s).replace(/[\x00-\x08\x0b\
 function numberOf(t) {
   return /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?(px)?\s*$/i.test(t) ? parseFloat(t) : NaN;
 }
+// Undo takes project.seq back, but a number given once is not given again within its origin (see newOrigin): a copied
+// link would find another page under it. 撤销会让 project.seq 回退，但同一来源内用过的编号不再使用，否则复制的链接会指向别的页面
+const issued = new Map();   // origin -> the last number given
 function nextId(prefix) {
+  project.seq = Math.max(project.seq || 0, issued.get(origin) || 0);
   // ids of a file written by hand may lie ahead / 手写文件里的编号可能在前方
-  do project.seq = (project.seq || 0) + 1;
+  do project.seq++;
   while ((project.pages || []).some(p => p.id === prefix + project.seq || (p.elements || []).some(e => e.id === prefix + project.seq || e.groupId === prefix + project.seq) || (p.memos || []).some(m => m.id === prefix + project.seq)));
+  issued.set(origin, project.seq);
   return prefix + project.seq;
 }
 

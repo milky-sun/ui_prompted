@@ -43,7 +43,7 @@ The only place for design decisions and the data model. **Read it before changin
 - **输出**: Markdown 容器 + XML 风结构 + Vibe Memos + Links。
 - **不用控制注释**: `target` 与入口写成**可读平文行**：`> Target: X` 和 `> Entry point (first screen shown on app launch): \`Name\``，解析器从这两行读取（仍能读旧导出的 `[TARGET:]/[HOME:]`）。
 - **入口表达 entry point**: 入口页标题为 `## Name (entry point)`，screen 保留 `home="true"`，顶部平文句明确"启动时首屏"，避免被当成"首页 tab"。
-- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题，此时按 `<screen name>` 旧名写的链接仍指向该页。链接按页名解析，所以页名不能重复：`migrate()` 与改名都用 `uniquePageTitle()` 补上 ` (2)`。Page names are unique; links follow a page renamed in its heading. 粘贴时：编号来源相同（含撤销、重做）按页面 id，Apply 或导入之后按页名。Pasted links use the page id within one origin (undo and redo included), and the page name after Apply or Import.
+- **页名 page name**: 以 `<screen name>` 为准；`## 标题` 是它的单行写法。只有手工改过标题（两者不一致）时才采用标题，此时按 `<screen name>` 旧名写的链接仍指向该页。链接按页名解析，所以页名不能重复：`migrate()` 与改名都用 `uniquePageTitle()` 补上 ` (2)`。Page names are unique; links follow a page renamed in its heading. 粘贴时：编号来源相同（含撤销、重做）按页面 id，Apply 或导入之后按页名。Pasted links use the page id within one origin (undo and redo included), and the page name after Apply or Import. 因此同一来源内用过的编号不再使用，撤销之后也一样（`nextId()` 的 `issued`）。So a number once given is never given again within its origin, not even after an undo.
 - **备忘 memos**: `- `@(x,y)` 文字`；大小不是默认的 180×70 时写 `@(x,y,w,h)`；多行文字的后续行缩进四个空格（`emitMemo()` / `parseMemos()`）。Further lines of a memo are indented by four spaces.
   `<screen name>` holds the exact name; the heading is its one-line form and wins only when it was edited by hand.
 - **XML 转义**: `esc()` 转义 `& < > "`，换行（含 U+2028/2029）和制表符写成 `&#10;` 等：文字绝不能让 Markdown 另起一行；解析时容忍裸 `&`（旧导出/手写）。XML 不允许的字符（控制字符、半个 emoji）由 `xmlSafe()` 去掉：导入、`migrate()` 和各输出处都调用。xml 代码块在以三个反引号开头的行结束，行内的反引号是文字。
@@ -96,7 +96,10 @@ The only place for design decisions and the data model. **Read it before changin
 | 表单 `getbootstrap.com` Checkout 示例 | 复选框/单选框的标签重复且重叠 | 标签归控件所有，框扩大到包含标签。控件不可见（自制开关）或标签较长、有自己的框、像卡片时，标签另作元素，控件文字为一个空格（不画）；标签里的其他控件与图片照常输出 |
 | 多个页面 | 长段落画成一行超大字；超过 12 层的内容无声消失 | `fitLabel()` 在框内换行（仅 webpage 页的 heading/text/link）；深度上限 40，超出进警告 |
 
-  已知不足 / Known limits: 行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；方框只有底色，不保留边框的颜色，浅底方框里的文字颜色也由 `ink()` 决定；夹在元素之间的符号（`|`、`→`）省略（有警告）；超过 120 字的文字会截断（有警告）；渐变文字只取一种颜色（有警告）；底图与渐变不导入。
+  **定位 / Purpose**（user 2026-12-30）: 从已有的 HTML 得到可编辑的草稿，是近似转换，不追求与原页一致；重要的是框的布局，其次才是文字。只修正在真实页面上确认到的缺失或差异；只在自造输入里出现的，记入下面的已知不足。
+  It makes an editable draft from existing HTML: an approximation, not a copy; the placement of the boxes matters more than the text. Only what is confirmed on a real page is repaired; what appears only with made-up input is listed as a known limit.
+
+  已知不足 / Known limits: 直接写在 `<body>` 里、或与标题等块级元素并列的句子，若含链接或控件并且折行，会拆成互相重叠的几段（T-000054）；行内显示的 `<p>`（如 docs.python.org 的 `Note:`）会与相邻段落重叠；按钮、输入框等控件不保留原来的文字颜色（由 `ink()` 决定），透明底按白底画；方框只有底色，不保留边框的颜色，浅底方框里的文字颜色也由 `ink()` 决定；夹在元素之间的符号（`|`、`→`）省略（有警告）；超过 120 字的文字会截断（有警告）；渐变文字只取一种颜色（有警告）；底图与渐变不导入。
 - **填写的值与网址 / Typed values and addresses**（user 2026-12-26）: 栏位有值时写 `(value)`（有 placeholder 时写 placeholder；`contenteditable`、`role=textbox` 同样，无论里面是什么，整个内容都只写 `(value)`；整页是编辑器时（`<body contenteditable>`）也一样）。网址经 `safeUrl()`：去掉 `?` 之后、像 `#access_token=…` 的片段、`user:password@`；`file:` 只留文件名；`mailto:` 等只留协议。警告面板也用它。新增任何写出网址或栏位值的地方都要经过`dropValues()` / `safeUrl()`。
   A field with a value says `(value)`, never the value. Every address goes through `safeUrl()`, also in warnings.
 - **颜色与编码 / Colors and encodings**: `parseColor()` 把 `oklch()`、`color()` 等画到 1×1 画布上换算。`readText()` 按浏览器的顺序判断编码（BOM → 文件的声明 → 页面的编码），判断不了就警告。Colors other than rgb() are converted by painting them; the encoding is found as a browser does, or there is a warning.
